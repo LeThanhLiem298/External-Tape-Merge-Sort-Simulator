@@ -42,3 +42,7 @@ External-Tape-Merge-Sort-Simulator/
 |---|
 | 25110009 |
 | 25110035 |
+
+## 6. Repo Link
+
+[Repo](https://github.com/LeThanhLiem298/External-Tape-Merge-Sort-Simulator.git)

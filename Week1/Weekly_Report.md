@@ -1,395 +1,478 @@
-# WEEK 1 REPORT – UNDERSTAND & PLAN
+# BÁO CÁO TUẦN 1 – TÌM HIỂU VÀ LẬP KẾ HOẠCH
 
-## External (Tape) Merge Sort Simulator
+## Mô phỏng External (Tape) Merge Sort
 
-**Course:** DASA240179E_01FIE – Data Structures and Algorithms
+**Môn học:** DASA240179E_01FIE – Cấu trúc dữ liệu và Giải thuật
 
-**Instructor:** Huynh Xuan Phung
+**Giảng viên:** Huỳnh Xuân Phụng
 
-**Team Members:**
-- Student ID: 25110009 ( Name: Trinh Chi Bao)
-- Student ID: 25110035 ( Name: Le Thanh Liem)
+**Thành viên nhóm:**
+- MSSV: 25110009 – Trịnh Chí Bảo
+- MSSV: 25110035 – Lê Thanh Liêm
 
-**Project Reference:** *The Art of Computer Programming, Volume 3, Section 5.4 – External Sorting*
+**Tài liệu tham khảo của dự án:** *The Art of Computer Programming,
+Volume 3, Section 5.4 – External Sorting*
 
-**Reporting Period:** Week 1
+**Kỳ báo cáo:** Tuần 1
 
-**Report Theme:** Understand & Plan
+**Chủ đề:** Tìm hiểu và lập kế hoạch
 
-## 1. Introduction
+## 1. Giới thiệu
 
-### 1.1. Background
+### 1.1. Bối cảnh
 
-Many computer science applications require a data sorting function. Typically, it is assumed that the data to be sorted can be accommodated in a computer’s main memory (RAM). However, this assumption may not hold in some real-life scenarios where the size of the data is very large.
+Nhiều ứng dụng trong khoa học máy tính cần thực hiện thao tác sắp xếp dữ
+liệu. Các thuật toán sắp xếp thông thường thường giả định rằng toàn bộ
+dữ liệu có thể được lưu trong bộ nhớ chính (RAM). Tuy nhiên, giả định
+này không phù hợp khi dữ liệu có kích thước rất lớn.
 
-Where the data cannot fit in a computer’s main memory, it is inefficient (or in some cases even impossible) to attempt to bring all the data into RAM. Consequently, special external sorting methods can be used. Secondary storage, for example files or simulated tapes, is used to facilitate sorting of data.
+Khi dữ liệu không thể chứa hết trong RAM, việc tải toàn bộ dữ liệu vào
+bộ nhớ có thể kém hiệu quả hoặc không khả thi. Khi đó, có thể sử dụng
+các phương pháp sắp xếp ngoài (External Sorting), trong đó bộ nhớ lưu
+trữ thứ cấp như tệp hoặc băng từ mô phỏng được dùng để xử lý dữ liệu.
 
-One popular external sorting method is External Merge Sort. This works by breaking up a data set so that it can be stored in memory. Each sub-set is then sorted and merged in order to create the final, fully-Sorted Data set.
+External Merge Sort là một phương pháp sắp xếp ngoài phổ biến. Thuật
+toán chia dữ liệu thành các phần nhỏ có thể lưu trong bộ nhớ, sắp xếp
+từng phần riêng biệt, sau đó trộn các phần đã sắp xếp để tạo kết quả
+cuối cùng.
 
-### 1.2. Project Overview
+### 1.2. Tổng quan dự án
 
-This project will investigate and develop external sorting methods, with an emphasis on Classical K-way Merge and Polyphase Merge.
+Dự án tập trung nghiên cứu và phát triển các phương pháp sắp xếp ngoài,
+đặc biệt là Classical K-way Merge và Polyphase Merge.
 
-Following on from the first round of project development, the simulator currently has the capability to generate data runs, merge data and also carry out K-way merging (where K is variable).
+Dự án kế thừa phiên bản triển khai ở giai đoạn đầu, hiện đã có khả năng
+tạo các run dữ liệu, trộn dữ liệu từ tệp và thực hiện K-way Merge với
+giá trị K có thể cấu hình.
 
-For the final phase of this project, the investigation will centre on contrasting the effectiveness of classical K-way merge and Polyphase Merge. Specifically, this will include consideration of the number of merge passes and I/O cost.
+Trong giai đoạn hoàn thiện, nhóm sẽ mở rộng trình mô phỏng để so sánh
+Classical K-way Merge và Polyphase Merge, tập trung vào số lượt trộn
+(merge passes) và chi phí vào/ra (I/O).
 
-Variable memory buffer and block/page sizes will be allowed. Information regarding the number of bytes read from, and written to, secondary storage will be gathered. Performance will then be assessed, using large data sets.
+Trình mô phỏng sẽ cho phép cấu hình kích thước bộ đệm bộ nhớ và kích
+thước khối/trang (block/page), ghi nhận số byte được đọc và ghi từ/đến
+bộ nhớ lưu trữ thứ cấp, sau đó đánh giá hiệu năng bằng các tập dữ liệu
+lớn.
 
-### 1.3. Project Objectives
+### 1.3. Mục tiêu dự án
 
-This project aims to:
+- Tìm hiểu và phát triển các phương pháp sắp xếp ngoài phù hợp với dữ
+    liệu không thể lưu trữ hoàn toàn trong bộ nhớ chính.
+- Phát triển Polyphase Merge và so sánh hiệu năng với Classical K-way
+    Merge.
+- Đo tổng số byte được đọc và ghi trong quá trình sắp xếp.
+- Nghiên cứu ảnh hưởng của kích thước bộ đệm bộ nhớ và kích thước
+    khối/trang đến chi phí I/O.
+- Đánh giá hiệu năng bằng tập dữ liệu thực tế có kích thước ít nhất 1
+    GB.
+- So sánh kết quả phân tích lý thuyết với kết quả thực nghiệm.
+- Nghiên cứu sự cân bằng giữa chi phí xử lý CPU và chi phí I/O bên
+    ngoài.
 
-Understand and develop external sorting methods, suitable for data that cannot wholly reside within a computer’s main memory.
+## 2. Phát biểu lại bài toán
 
-Develop a Polyphase Merge method and compare its performance with that of a Classical K-way Merge.
+Bài toán chính là làm thế nào để sắp xếp các tập dữ liệu rất lớn khi
+dung lượng bộ nhớ chính không đủ để chứa toàn bộ dữ liệu.
 
-Measure the total number of bytes that are both read from and written to secondary storage throughout a sorting process.
+Khi tập dữ liệu lớn hơn đáng kể so với RAM, cần sử dụng kỹ thuật sắp xếp
+ngoài. Kỹ thuật này chia dữ liệu thành các phần nhỏ hơn và sử dụng bộ
+nhớ lưu trữ thứ cấp để lưu các kết quả trung gian đã được sắp xếp.
 
-Investigate how the size of a memory buffer and the block/page size affects I/O costs.
+Dự án tập trung nghiên cứu và so sánh hai phương pháp:
 
-Assess performance using a realistic data set of at least 1GB.
+- **Classical K-way Merge:** Trộn nhiều run đã sắp xếp trong mỗi lượt
+    cho đến khi thu được một tập dữ liệu đã sắp xếp hoàn chỉnh.
+- **Polyphase Merge:** Phân phối các run trên nhiều băng từ hoặc luồng
+    dữ liệu, sau đó trộn theo một lịch trình xác định nhằm hạn chế các
+    lượt trộn không cần thiết.
 
-Compare theoretical and experimentally-obtained data.
+Nhóm sẽ phân tích hiệu quả của hai phương pháp theo kích thước tập dữ
+liệu, dung lượng bộ đệm, thứ tự trộn và kích thước khối/trang. Các câu
+hỏi chính gồm:
 
-Investigate the balance between CPU and external I/O costs.
+1. Polyphase Merge khác Classical K-way Merge như thế nào về số lượt
+    trộn và tổng chi phí I/O?
+2. Kích thước bộ đệm và khối/trang ảnh hưởng thế nào đến số byte được
+    đọc và ghi?
+3. Có thể sắp xếp tập dữ liệu ít nhất 1 GB như thế nào khi bộ đệm bộ
+    nhớ nhỏ hơn tập dữ liệu ít nhất 10 lần?
+4. Kết quả thực nghiệm phù hợp với dự đoán lý thuyết về số lượt trộn ở
+    mức độ nào?
+5. Trong các cấu hình khác nhau, quá trình sắp xếp bị giới hạn chủ yếu
+    bởi CPU hay bởi I/O bên ngoài?
 
-## 2. Problem Restatement
+Mục tiêu cuối cùng là xây dựng trình mô phỏng thể hiện các phương pháp
+sắp xếp ngoài, ghi nhận chi phí I/O và cung cấp dữ liệu thực nghiệm để
+đánh giá hiệu năng.
 
-How can extremely large data sets be sorted when the main memory capacity is inadequate to accommodate all of the data?
+## 3. Phương pháp đề xuất và cấu trúc dữ liệu
 
-Whilst conventional sorting methods require data to be able to fit within a computer’s main memory, external sorting must be adopted if the data set is much larger than the memory. As with internal sorting, external sorting breaks up data into sub-sets. Secondary storage is then used to store partially-Sorted Data.
+### 3.1. Phương pháp đề xuất
 
-Two external sorting methods will be investigated and compared within this project:
+Dự án sử dụng External Merge Sort làm phương pháp sắp xếp chính. Thay vì
+tải toàn bộ dữ liệu vào RAM, trình mô phỏng chia dữ liệu thành các phần
+nhỏ phù hợp với dung lượng bộ đệm được cấu hình.
 
-Classical K-way Merge – sequentially merges together a number of Sorted Data runs so that eventually one fully-Sorted Data set is obtained.
+Quy trình dự kiến gồm:
 
-Polyphase Merge – sorts data onto a number of tapes or streams and then merges them together in a specified sequence in order to avoid superfluous merges.
+1. **Tạo run (Run Generation):** Đọc một phần dữ liệu phù hợp với bộ
+    đệm, sắp xếp phần dữ liệu đó trong RAM rồi ghi thành một run đã sắp
+    xếp vào tệp bên ngoài.
+2. **Giai đoạn trộn (Merge Phase):** Kết hợp nhiều run đã sắp xếp để
+    tạo thành các run lớn hơn. Trình mô phỏng hỗ trợ Classical K-way
+    Merge và Polyphase Merge để so sánh.
+3. **Đo lường I/O:** Ghi nhận số byte được đọc và ghi trong từng thao
+    tác.
+4. **Đánh giá hiệu năng:** Thử nghiệm với kích thước dữ liệu, dung
+    lượng bộ đệm, thứ tự trộn và kích thước khối/trang khác nhau.
+5. **So sánh kết quả:** Đối chiếu kết quả đo được với dự đoán lý
+    thuyết.
 
-Various factors will be analysed to assess the effectiveness of these methods. These include data set size, memory buffer size, merge sequence and block/page size.
+### 3.2. Các cấu trúc dữ liệu đề xuất
 
-Specifically, the project must address:
-
-How does Polyphase Merge contrast with Classical K-way Merge in terms of both merge pass count and overall I/O cost?
-
-What is the impact of varying memory buffer and block/page sizes on the number of bytes that are read from and written to secondary storage?
-
-How can external sorting be carried out for data sets of at least 1GB if the memory buffer is at least ten times smaller than the data set?
-
-To what extent do experimental findings align with theoretical expectations regarding the number of merge passes?
-
-Is the sorting process more restricted by CPU or external I/O costs, according to various settings?
-
-Ultimately, a simulator will be developed which demonstrates external sorting methods. Information about I/O costs will be recorded. Experimental data will also be gathered in order to assess the performance of the methods.
-
-## 3. Proposed Approach and Data Structures
-
-### 3.1. Proposed Approach
-
-External Merge Sort will be employed as the main sorting method. Rather than bringing in all data in a set, the simulator will break up data and store sub-sets within a computer’s memory buffer.
-
-The sorting process will follow these steps:
-
-Run Generation – Read a sub-set of data into memory. Once sorted, the data will be output to an external file. Each sub-set of Sorted Data is termed a data run.
-
-Merge – Merge together several data runs to form further, larger Sorted Data runs. Classical K-way Merge and Polyphase Merge will both be supported by the simulator for comparison purposes.
-
-I/O Measurement – Monitor the number of bytes read from and written to secondary storage.
-
-Performance Assessment – Assess performance by running experiments which vary data set size, memory buffer size, merge sequence and block/page size.
-
-Result Comparison – Contrast experimental findings with theoretical expectations to assess the performance of the algorithms.
-
-### 3.2. Proposed Data Structures
-
-| Data Structure | Function |
+| Cấu trúc dữ liệu | Chức năng |
 |---|---|
-| Array/memory buffer | Temporarily holds data within a computer’s main memory during the run generation phase. |
-| Sorted Data run files | Retain externally the partially-Sorted Data sub-sets. |
-| Min-Heap | Assists in identifying the smallest available data value from a number of data runs, during K-way merging. |
-| Tape/stream | Simulates the linear input and output tapes/streams utilised in merging. |
-| I/O counter | Monitors the total number of bytes read from and written to secondary storage. |
-| Configuration Structure | Records information relating to data set size, memory buffer size, merge sequence and block/page size. |
+| Mảng / Bộ đệm bộ nhớ | Tạm thời lưu dữ liệu trong RAM khi tạo run ban đầu. |
+| Tệp run đã sắp xếp | Lưu trữ bên ngoài các phần dữ liệu trung gian đã sắp xếp. |
+| Min-Heap | Xác định phần tử nhỏ nhất hiện tại trong nhiều run khi K-way Merge. |
+| Mô hình băng từ / luồng | Mô phỏng các luồng đầu vào và đầu ra truy cập tuần tự. |
+| Bộ đếm I/O | Theo dõi tổng số byte được đọc và ghi. |
+| Cấu trúc cấu hình | Lưu kích thước dữ liệu, dung lượng bộ đệm, thứ tự trộn và kích thước khối/trang. |
 
-### 3.3. Justification for the Proposed Approach
+### 3.3. Giải thích lựa chọn phương pháp
 
-As External Merge Sort can sort large data sets, it is an appropriate choice for this project. Furthermore, only a limited section of data needs to be held within a computer’s main memory at any one time.
+External Merge Sort phù hợp vì có thể xử lý tập dữ liệu lớn hơn dung
+lượng RAM. Tại mỗi thời điểm, thuật toán chỉ cần giữ một phần giới hạn
+dữ liệu trong bộ nhớ.
 
-A memory buffer is important in order to manage memory. External storage is also used to retain partially-Sorted Data, so that not all data needs to be held within a computer’s main memory.
+Bộ đệm bộ nhớ giúp kiểm soát lượng dữ liệu trong RAM. Các tệp run lưu
+kết quả trung gian ở bộ nhớ ngoài. Min-Heap phù hợp với Classical K-way
+Merge vì giúp xác định hiệu quả phần tử nhỏ nhất hiện tại trong nhiều
+run.
 
-As previously mentioned, a min-heap is well suited to supporting Classical K-way Merge. It enables the most recently available smallest data value to be effectively identified from several data runs.
+Mô hình băng từ/luồng cần thiết để mô phỏng lưu trữ truy cập tuần tự và
+nghiên cứu ảnh hưởng của lịch trình trộn đến số lượt trộn và chi phí
+I/O. Bộ đếm I/O cung cấp số liệu định lượng để so sánh kết quả thực
+nghiệm với phân tích lý thuyết.
 
-A tape/stream Data Structure is key for simulating linear secondary storage. It also enables the influence of differing merge sequences on merge pass count and I/O costs to be investigated.
+## 4. Mô phỏng bằng tay (Hand Trace)
 
-Explicit I/O counters facilitate objective quantification which can subsequently be compared to both theoretical and experimental data.
+### 4.1. Dữ liệu đầu vào và cấu hình
 
-## 4. Hand Trace – Manual Simulation
+**Dữ liệu đầu vào:** `42, 17, 8, 33, 25, 10`
 
-### 4.1. Input Data and Configuration
+- Số lượng phần tử: 6
+- Dung lượng bộ đệm: 2 phần tử
+- Thứ tự trộn: 2-way merge
+- Số run ban đầu: 3
 
-To illustrate core External Merge Sort principles, the following small data set is analysed:
+### 4.2. Tạo run
 
-Input data: 42, 17, 8, 33, 25, 10
+Dữ liệu được chia thành ba phần, mỗi phần tối đa hai phần tử và được sắp xếp riêng trong RAM.
 
-Configuration details:
-
-Number of data items = 6
-
-Memory buffer size = 2 data items
-
-Merge sequence = 2-way merge
-
-Initial number of data runs = 3
-
-### 4.2. Run Generation
-
-The input data is separated into three sub-sets. No sub-set exceeds the memory buffer size and each is individually sorted within a computer’s main memory.
-
-| Run | Original data sub-set | Sorted Data run |
+| Run | Dữ liệu ban đầu | Run sau khi sắp xếp |
 |---|---|---|
 | 1 | 42, 17 | 17, 42 |
 | 2 | 8, 33 | 8, 33 |
 | 3 | 25, 10 | 10, 25 |
 
-Following run generation, three Sorted Data runs are saved to external files.
+Sau giai đoạn tạo run,
 
-### 4.3. Merge Pass 1
+Sau giai đoạn tạo run, ba run đã sắp xếp được lưu vào các tệp bên ngoài.
 
-Run 1 (17, 42) and run 2 (8, 33) are merged together to give:
+### 4.3. Lượt trộn thứ nhất
 
-8, 17, 33, 42.
+Run 1 (17, 42) và Run 2 (8, 33) được trộn thành:
 
-Run 3 remains unaffected and is still:
+ 8, 17, 33, 42
 
-10, 25.
+Run 3 chưa được trộn trong lượt này và vẫn là:
 
-### 4.4. Merge Pass 2
+10, 25
 
-There are now two Sorted Data runs:
+### 4.4. Lượt trộn thứ hai
 
-Run A – 8, 17, 33, 42
+Sau lượt trộn thứ nhất, còn lại hai run:
 
-Run B – 10, 25
+- Run A: 8, 17, 33, 42
+- Run B: 10, 25
 
-### 4.5. Final Result
+### 4.5. Kết quả cuối cùng
 
-Run A (8, 17, 33, 42) and run B (10, 25) are merged together to obtain the final, fully-Sorted Data set:
+Run A và Run B được trộn để thu được:
 
-8, 10, 17, 25, 33, 42.
+**8, 10, 17, 25, 33, 42**
 
-Final result
+Ví dụ cho thấy dữ liệu được chia thành các phần phù hợp với dung lượng
+bộ nhớ, tạo thành các run đã sắp xếp rồi được trộn qua các lượt liên
+tiếp.
 
-8, 10, 17, 25, 33, 42
+### 4.6. Bằng chứng viết tay
 
-This example shows how data is segmented into sub-sets that fit within a computer’s memory. Sorted Data runs are then created. Successive merging processes are then implemented to obtain a fully-Sorted Data run.
+Vì có sáu phần tử và dung lượng bộ đệm là hai phần tử nên ban đầu có ba
+run. Với quy trình trộn 2-way, cần hai lượt trộn để thu được kết quả
+cuối cùng.
 
-### 4.6. Handwritten Evidence
+Bằng chứng mô phỏng bằng tay được lưu trong thư mục
+`evidence/week-1/hand-trace.jpg` của repository GitHub.
 
-As there are six data items and a memory buffer size of two, there are initially three data runs. A 2-way merge sequence is used and so two merge passes are needed.
+## 5. Kế hoạch kiểm thử
 
-Evidence from the hand trace can be found within the HandTrace file.
+### 5.1. Mục tiêu kiểm thử
 
-## 5. Test Plan
+Kiểm thử nhằm xác nhận trình mô phỏng hoạt động chính xác và đáng tin
+cậy. Nội dung tập trung vào tính đúng đắn của kết quả sắp xếp, giới hạn
+bộ đệm, quá trình trộn và các thao tác I/O.
 
-### 5.1. Testing Objectives
+### 5.2. Các trường hợp kiểm thử dự kiến
 
-Tests will be undertaken to confirm that the External (Tape) Merge Sort Simulator is both correct and reliable. Testing will focus on data sorting, memory buffer usage, merging and I/O aspects.
-
-### 5.2. Planned Test Cases
-
-| Test Case | Input/configuration | Expected Outcome |
+| Trường hợp | Dữ liệu / cấu hình | Kết quả mong đợi |
 |---|---|---|
-| Small unsorted data set | Unsorted data set of between 5 and 8 data items. | Output should be in ascending order. |
-| Already Sorted Data | Already Sorted Data set. | Output should continue to be correctly ordered. |
-| Reverse-Sorted Data | Data set in descending order. | Output should be in ascending order. |
-| Data with duplicate values | Data set consisting of some duplicate data items. | All duplicates should be maintained and ordered correctly. |
-| Empty Input file | Input file with no data items. | Program should successfully process this file. |
-| Large data set | Data set exceeding the available memory buffer size. | Program should sort data and utilise external storage. |
-| Different merge sequences | Various k values. | Simulator should output identical correct data ordering. |
-| Different block/page sizes | Various block/page sizes. | Corresponding I/O information should be recorded. |
+| Tập dữ liệu nhỏ chưa sắp xếp | 5–8 phần tử chưa sắp xếp | Đầu ra tăng dần. |
+| Dữ liệu đã sắp xếp | Tập dữ liệu đã sắp xếp | Kết quả vẫn đúng thứ tự. |
+| Dữ liệu sắp xếp ngược | Tập dữ liệu giảm dần | Đầu ra tăng dần. |
+| Dữ liệu có phần tử trùng | Có các giá trị lặp | Giữ đầy đủ phần tử trùng và sắp xếp đúng. |
+| Tệp đầu vào rỗng | Tệp không có phần tử | Xử lý được mà không bị lỗi. |
+| Tập dữ liệu lớn | Lớn hơn bộ đệm | Sắp xếp bằng bộ nhớ ngoài. |
+| Thứ tự trộn khác nhau | Nhiều giá trị K | Kết quả sắp xếp đều chính xác. |
+| Kích thước khối/trang khác nhau | Nhiều kích thước khối/trang | Ghi nhận được thông tin I/O tương ứng. |
 
-### 5.3. Evaluation Criteria
+### 5.3. Tiêu chí đánh giá
 
-Performance will be assessed against the following standards:
+- **Tính đúng đắn:** Đầu ra tăng dần và chứa đầy đủ phần tử đầu vào.
+- **Giới hạn bộ đệm:** Quá trình sắp xếp tuân thủ dung lượng bộ đệm đã
+    cấu hình.
+- **Tính đúng đắn của trộn:** Cả hai phương pháp tạo ra kết quả chính
+    xác.
+- **Đo lường I/O:** Ghi nhận số byte được đọc và ghi.
+- **Hiệu năng:** Ghi nhận và so sánh số lượt trộn, tổng lượng I/O và
+    thời gian thực thi.
 
-Correct data sorting – Output should be in ascending order and include all data items from the input data set.
+### 5.4. Cấu hình thử nghiệm dự kiến
 
-Memory buffer compliance – Memory buffer size restrictions should be respected.
+- Kích thước tập dữ liệu.
+- Dung lượng bộ đệm bộ nhớ.
+- Thứ tự trộn (giá trị K).
+- Kích thước khối/trang.
+- Phương pháp trộn (Classical K-way Merge và Polyphase Merge).
 
-Correct merging – Both Classical K-way Merge and Polyphase Merge should successfully sort data.
+## 6. Đánh giá phiên bản triển khai vòng đầu
 
-Accurate I/O measurement – The simulator must reliably record the number of bytes that are both read from and written to external storage.
+### 6.1. Chức năng hiện có
 
-Performance – Merge pass count, overall I/O volume and processing duration should be noted and compared.
+Phiên bản đầu là nền tảng để nhóm tiếp tục phát triển trình mô phỏng.
+Các chức năng hiện có gồm:
 
-### 5.4. Planned Experimental Configurations
+- **Tạo run:** Chia dữ liệu thành các phần nhỏ, sắp xếp và lưu thành
+    tệp tạm bên ngoài.
+- **Classical K-way Merge:** Trộn nhiều run với thứ tự trộn có thể cấu
+    hình.
+- **Min-Heap:** Xác định phần tử nhỏ nhất hiện tại trong nhiều run.
+- **Bộ đếm I/O:** Theo dõi số byte logic được đọc và ghi.
+- **Kiểm thử và benchmark:** Có cấu hình kiểm thử và đo hiệu năng.
 
-Experiments will be conducted for differing:
+### 6.2. Những hạn chế đã xác định
 
-- Data set sizes.
-- Memory buffer sizes.
-- Merge sequences (k values).
-- Block/page sizes.
-- Merge types (Classical K-way Merge and Polyphase Merge).
+1. **Polyphase Merge:** Chưa triển khai đầy đủ lịch trình, phân phối
+    run và luân chuyển băng từ.
+2. **Thống kê I/O:** Bộ đếm hiện tại ghi nhận số byte logic được chương
+    trình xử lý, không nhất thiết phản ánh I/O thực tế của ổ đĩa.
+3. **Đo thời gian:** Benchmark hiện phân tích CPU time; cần bổ sung
+    wall-clock time để đánh giá tổng thời gian thực tế.
+4. **Dữ liệu lớn:** Cần bổ sung và ghi lại thử nghiệm với tập dữ liệu
+    ít nhất 1 GB.
+5. **Phân tích lý thuyết:** Cần tính toán số lượt trộn dự kiến dựa trên
+    kích thước dữ liệu, bộ đệm và thứ tự trộn.
 
-## 6. First-Round Implementation Review
+### 6.3. Những cải tiến dự kiến
 
-### 6.1. Existing Implementation
+- Triển khai Polyphase Merge.
+- So sánh Polyphase Merge với Classical K-way Merge trong cùng điều
+    kiện cấu hình.
+- Cải thiện đo lường I/O và bổ sung khả năng thay đổi kích thước
+    khối/trang.
+- Thử nghiệm với tập dữ liệu ít nhất 1 GB.
+- Ghi nhận wall-clock time và tổng lượng I/O.
+- So sánh kết quả thực nghiệm với dự đoán lý thuyết.
 
-The first round of project development forms a basis upon which to further develop the External (Tape) Merge Sort Simulator.
+Nhóm sẽ sử dụng phiên bản đầu làm nền tảng và mở rộng mã nguồn hiện có
+thay vì loại bỏ toàn bộ mà không có lý do.
 
-Features of the existing implementation include:
+## 7. Kế hoạch dự án và phân công công việc
 
-Run generation – Segments data and sorts it. Sub-sets are then saved to temporary external files.
+### 7.1. Kế hoạch dự án
 
-Classical K-way Merge – Merges several data runs, using a variable merge sequence.
-
-Min-heap – Facilitates effective identification of the smallest currently available data item from multiple data runs.
-
-I/O counters – Log the logical number of bytes that are read from, and written to, secondary storage.
-
-Testing and benchmarking – Includes test and benchmark configurations to allow assessment of performance.
-
-### 6.2. Identified Limitations
-
-Although the first round of project development is a good basis for further development, there are aspects that need to be enhanced in order to fully meet all project requirements.
-
-Currently, a full Polyphase Merge merge sequence along with tape distribution and rotation functionality is not implemented.
-
-Whilst the current I/O counters quantify the logical number of bytes processed by the program, they do not necessarily reflect actual disk I/O.
-
-Only CPU time is currently analysed in the benchmarking tool. Realistic performance assessment also necessitates the inclusion of wall-clock time measurement.
-
-As the final project involves assessing performance for data sets of at least 1GB, this must be incorporated and documented.
-
-Further mathematical analysis is also required in order to determine, based on data set, memory buffer and merge sequence size, the expected number of merge passes.
-
-### 6.3. Planned Improvements
-
-During the final project phase, the team will:
-
-Implement a Polyphase Merge method.
-
-Compare the performance of Polyphase Merge and Classical K-way Merge, using identical configurations.
-
-Enhance I/O measurement and introduce variable block/page sizes.
-
-Carry out experiments involving large data sets (of at least 1GB).
-
-Record both wall-clock time and overall I/O volume.
-
-Compare experimental and theoretical data.
-
-The first round of project development will act as a base upon which to further develop the project. Enhancements will therefore be made to existing code rather than discarding it without justification.
-
-## 7. Project Plan and Tasks
-
-### 7.1 Project Plan
-
-The project will be broken down into sections so as to fulfill the project requirement(s).
-
-| Section | Action(s) | Expected result(s) |
+| Giai đoạn | Công việc | Kết quả dự kiến |
 |---|---|---|
-| 1 Investigation, Design and Planning | Investigate project requirements. Carry out external merge research. Carry out initial implementation analysis. Formulate and plan design and testing. | Good understanding of the issue(s), solution and project plan. |
-| 2 Implementation | Further development of functionality for Polyphase Merge. Improvement of I/O analysis. | Appropriate implemented algorithms and initial test results. |
-| 3 Testing and analysis | Test using varying data, buffer size, merge order and block/page size. Carry out analysis. | Test and analysis results. Theoretical and test results for comparison. |
-| 4 Completion | Complete the project. Analyse test results. Formulate report. Source code analysis. | Complete project accompanied by relevant documentation, test results and presentation. |
+| 1. Nghiên cứu, thiết kế và lập kế hoạch | Tìm hiểu yêu cầu, nghiên cứu External Merge Sort, phân tích phiên bản hiện có, lập kế hoạch thiết kế và kiểm thử. | Hiểu bài toán, giải pháp và kế hoạch thực hiện. |
+| 2. Triển khai | Phát triển Polyphase Merge và cải thiện phân tích I/O. | Các thuật toán được triển khai và có kết quả kiểm thử ban đầu. |
+| 3. Kiểm thử và phân tích | Thử nghiệm với dữ liệu, bộ đệm, thứ tự trộn và kích thước khối/trang khác nhau. | Kết quả kiểm thử và phân tích để so sánh lý thuyết với thực nghiệm. |
+| 4. Hoàn thiện | Hoàn thiện dự án, phân tích kết quả, viết báo cáo và chuẩn bị trình bày. | Sản phẩm, tài liệu, kết quả kiểm thử và bài trình bày hoàn chỉnh. |
 
-### 7.2 Tasks
+### 7.2. Phân công nhiệm vụ
 
-Whilst each Team Member will be responsible for particular aspects of the project, they will also take part in design analysis, testing and general project solution understanding.
-
-| Team Member | Tasks |
+| Thành viên | Nhiệm vụ |
 |---|---|
-| 1 | Carry out research into external merge mechanisms. Analyse source code. Develop Classical K-way Merge. Undertake mathematical analysis. |
-| 2 | Research Polyphase Merge. Develop tape/stream simulation. Improve I/O analysis. Formulate benchmarking resources. |
-| Both | Analyse design. Test. Compare test results. Formulate report. Prepare for personal presentation. |
+| Trịnh Chí Bảo (25110009) | Nghiên cứu cơ chế External Merge, phân tích mã nguồn, phát triển Classical K-way Merge và thực hiện phân tích toán học. |
+| Lê Thanh Liêm (25110035) | Nghiên cứu Polyphase Merge, phát triển mô phỏng băng từ/luồng, cải thiện phân tích I/O và xây dựng tài nguyên benchmark. |
+| Cả hai | Cùng phân tích thiết kế, kiểm thử, so sánh kết quả và chuẩn bị trình bày cá nhân. |
 
-### 7.3 Working together and review
+### 7.3. Phối hợp và rà soát
 
-Team Members will continually review one another’s work so as to ensure that the project solution is in line with specification.
+Hai thành viên sẽ thường xuyên rà soát công việc của nhau để bảo đảm
+giải pháp phù hợp yêu cầu dự án.
 
-It is expected that each member will have a good knowledge of the project including the sorting mechanism, data structures, I/O analysis and test results. Tasks will be divided so that project work can be efficiently organised. However, this does not imply that each member will only have knowledge in relation to one project area.
+Mỗi thành viên cần nắm tổng thể dự án, bao gồm cơ chế sắp xếp, cấu trúc
+dữ liệu, phân tích I/O và kết quả kiểm thử. Việc phân chia nhiệm vụ nhằm
+tổ chức công việc hiệu quả, không có nghĩa mỗi thành viên chỉ cần hiểu
+phần việc được giao.
 
-## 8. Personal Teach-back
+## 8. Liên hệ với nội dung môn học (Syllabus Mapping)
 
-### 8.1. Member 1 – Understanding and Explanation
+Dự án vận dụng các nội dung thuộc môn Cấu trúc dữ liệu và Giải thuật như sau:
 
-**Student ID:** 25110035
-**Student Name:** Le Thanh Liem
+| Chủ đề kiến thức | Ứng dụng trong dự án |
+|---|---|
+| Sorting Algorithms – Thuật toán sắp xếp | Tìm hiểu quy trình sắp xếp dữ liệu và External Merge Sort. |
+| External Sorting – Sắp xếp ngoài | Tạo các run đã sắp xếp và xử lý dữ liệu không thể chứa toàn bộ trong RAM. |
+| Merge Algorithms – Thuật toán trộn | Áp dụng Classical K-way Merge và Polyphase Merge để kết hợp các run. |
+| Heap Data Structures – Cấu trúc Heap | Sử dụng Min-Heap để chọn phần tử nhỏ nhất hiện tại trong quá trình trộn. |
+| Arrays and Memory Management – Mảng và quản lý bộ nhớ | Sử dụng bộ đệm để kiểm soát lượng dữ liệu được lưu trong RAM. |
+| Algorithm Analysis – Phân tích thuật toán | Đánh giá số lượt trộn, mức sử dụng bộ nhớ, thời gian CPU và chi phí I/O. |
+| File Handling – Xử lý tệp | Đọc và ghi các run trung gian bằng tệp ngoài hoặc băng từ mô phỏng. |
 
-**Understanding of External Merge Sort:**
+Các chủ đề trên là phần liên hệ kiến thức với dự án. Nhóm cần đối chiếu
+tên chủ đề với syllabus chính thức của môn học trước khi nộp.
 
-External Merge Sort is used to sort datasets that are too large to fit into RAM. It divides the data into smaller portions, sorts each portion in memory, and stores them as sorted runs in external files. These runs are then merged until one sorted output remains.
+## 9. Teach-Back cá nhân
 
-**Explanation of the Hand Trace:**
+### 9.1. Thành viên 1 – Giải thích và trình bày hiểu biết
 
-Input: 42, 17, 8, 33, 25, 10
+**MSSV:** 25110035
 
-With a buffer capacity of two elements, the input is divided into three sorted runs:
+**Họ và tên:** Lê Thanh Liêm
 
-- Run 1: 17, 42
-- Run 2: 8, 33
-- Run 3: 10, 25
+**Hiểu biết về External Merge Sort:**
 
-In the first merge pass, Run 1 and Run 2 are combined into 8, 17, 33, 42, while Run 3 remains unchanged.
+External Merge Sort được sử dụng để sắp xếp các tập dữ liệu quá lớn để
+lưu trữ hoàn toàn trong RAM. Thuật toán chia dữ liệu thành các phần nhỏ
+hơn, sắp xếp từng phần trong bộ nhớ và lưu chúng thành các run đã sắp
+xếp trong các tệp bên ngoài. Sau đó, các run được trộn cho đến khi thu
+được một kết quả đã sắp xếp hoàn chỉnh.
 
-In the second pass, the two remaining runs are merged to produce the final result:
+**Giải thích mô phỏng bằng tay:**
 
-8, 10, 17, 25, 33, 42
+Dữ liệu đầu vào: `42, 17, 8, 33, 25, 10`
 
-**Why the Selected Data Structures Are Appropriate:**
+Với dung lượng bộ đệm là hai phần tử, dữ liệu được chia thành ba run:
 
-- Memory Buffer: Limits the amount of data stored in RAM.
-- Sorted Run Files: Store intermediate sorted data.
-- Min-Heap:** Helps select the smallest element during merging.
-- Tape/Stream: Simulates sequential data access.
+- Run 1: `17, 42`
+- Run 2: `8, 33`
+- Run 3: `10, 25`
 
-**Related Course Concepts:**
+Trong lượt trộn thứ nhất, Run 1 và Run 2 được kết hợp thành
+`8, 17, 33, 42`, trong khi Run 3 chưa thay đổi.
 
-- Sorting Algorithms
-- Arrays and Memory Management
-- Heap Data Structures
-- Algorithm Analysis
-- External Sorting
+Trong lượt trộn thứ hai, hai run còn lại được trộn để tạo kết quả:
 
-### 8.2. Member 2 – Understanding and Explanation
+`8, 10, 17, 25, 33, 42`
 
-Student ID: 25110009
+**Vì sao các cấu trúc dữ liệu được lựa chọn phù hợp:**
+
+- **Bộ đệm bộ nhớ:** Giới hạn lượng dữ liệu được lưu trong RAM.
+- **Các tệp run đã sắp xếp:** Lưu trữ dữ liệu trung gian.
+- **Min-Heap:** Hỗ trợ chọn phần tử nhỏ nhất trong quá trình trộn.
+- **Băng từ/luồng:** Mô phỏng cách truy cập dữ liệu tuần tự.
+
+**Các kiến thức môn học có liên quan:**
+
+- Thuật toán sắp xếp.
+- Mảng và quản lý bộ nhớ.
+- Cấu trúc dữ liệu Heap.
+- Phân tích thuật toán.
+- Sắp xếp ngoài.
+
+### 9.2. Thành viên 2 – Giải thích và trình bày hiểu biết
 
 
-### 8.3. Shared Learning Commitment
 
-Both team members are expected to understand the overall project and be able to explain the following topics:
+### 9.3. Cam kết học tập chung
 
-- The purpose and workflow of External Merge Sort.
-- Run generation and merging processes.
-- Differences between Classical K-way Merge and Polyphase Merge.
-- The roles of memory buffers, heaps, and tapes/streams.
-- I/O costs and the relationship between theoretical and experimental performance.
+Cả hai thành viên cần hiểu tổng thể dự án và có khả năng giải thích:
 
-## 9. AI Engagement and Reflection
+- Mục đích và quy trình hoạt động của External Merge Sort.
+- Quá trình tạo run và trộn dữ liệu.
+- Sự khác nhau giữa Classical K-way Merge và Polyphase Merge.
+- Vai trò của bộ đệm bộ nhớ, Heap và băng từ/luồng.
+- Chi phí I/O và mối quan hệ giữa kết quả lý thuyết với kết quả thực
+    nghiệm.
 
-### 9.1 AI Engagement
+## 10. Sử dụng AI và tự đánh giá
 
-Our team accessed AI to provide support for both our investigation and planning for the project. Thus, AI was utilised to both gain and organise our knowledge in these areas.
+### 10.1. Việc sử dụng AI
 
-| Task | AI resource | Team review and contribution |
+Nhóm có sử dụng công cụ AI để hỗ trợ quá trình tìm hiểu và lập kế hoạch dự án.
+
+| Công việc | AI hỗ trợ | Phần nhóm rà soát và thực hiện |
 |---|---|---|
-| Understand requirement(s) | Assisted in gaining knowledge of, and understanding, the objective and requirement(s) of External (Tape) Merge Sort. | Reviewed assignment requirements and identified key project areas for investigation. |
-| Investigate External Merge Sort | Assisted in gaining knowledge of data run formation and merging. Also analysed memory buffer function. | Reviewed this information to enhance our knowledge of Merge Sort. |
-| Report formulation | Assisted in improving English. | Reviewed and edited to ensure that the report precisely conveys our knowledge and project plans. |
+| Tìm hiểu yêu cầu | Hỗ trợ giải thích mục tiêu và yêu cầu của External (Tape) Merge Sort. | Đọc yêu cầu bài tập và xác định nội dung cần nghiên cứu. |
+| Tìm hiểu External Merge Sort | Hỗ trợ giải thích quá trình tạo run, trộn dữ liệu và vai trò bộ đệm. | Rà soát thông tin và sử dụng để củng cố hiểu biết. |
+| Soạn thảo báo cáo | Hỗ trợ cải thiện cách diễn đạt và tổ chức nội dung. | Đọc, chỉnh sửa để báo cáo phản ánh đúng hiểu biết và kế hoạch của nhóm. |
 
-### 9.2 Evaluation of AI Engagement
+### 10.2. Đánh giá việc sử dụng AI
 
-AI resources were accessed to boost our team’s knowledge and to support our report formulation. This information was then team reviewed and modified so as to ensure its suitability and to make sure that it was in line with our knowledge of the project.
+Nhóm sử dụng AI để hỗ trợ tìm hiểu kiến thức và soạn thảo báo cáo. Các
+nội dung do AI gợi ý cần được thành viên rà soát và chỉnh sửa để bảo đảm
+phù hợp yêu cầu dự án cũng như hiểu biết thực tế của nhóm.
 
-### 9.3 Reflection and Learning
+### 10.3. Nhìn lại quá trình học tập
 
-Within our investigation we have built-up our knowledge of why external sorting is necessary for data which exceeds the capacity of a computer’s main memory.
+Trong quá trình tìm hiểu, nhóm đã hiểu rõ hơn lý do cần sử dụng sắp xếp
+ngoài đối với dữ liệu vượt quá dung lượng bộ nhớ chính.
 
-We have also learnt more about the essential components of data run formation and merging. We further realised the importance of memory buffers, spool files and I/O analysis.
+Nhóm cũng tìm hiểu về các thành phần quan trọng trong quá trình tạo run
+và trộn dữ liệu, đồng thời nhận thấy vai trò của bộ đệm bộ nhớ, các tệp
+trung gian và việc phân tích I/O.
 
-It has been emphasised that when analysing algorithm efficiency, in addition to examining the resultant fully-Sorted Data set, it is important to evaluate the number of merges, data transportation, memory consumption and processing duration.
+Khi đánh giá hiệu quả thuật toán, ngoài việc kiểm tra kết quả sắp xếp
+cuối cùng, cần xem xét số lượt trộn, lượng dữ liệu được đọc/ghi, mức sử
+dụng bộ nhớ và thời gian xử lý.
 
-Looking ahead, our team will focus on finishing the project including undertaking tests. We will then independently analyse and verify our results. As before, AI will continue to be accessed to supplement our knowledge but our team will be responsible for analysing, verifying and conveying our understanding of the final project solution.
+Trong giai đoạn tiếp theo, nhóm sẽ tập trung hoàn thiện dự án và tiến
+hành kiểm thử. Các thành viên sẽ tự phân tích và xác minh kết quả. AI có
+thể tiếp tục được sử dụng như công cụ hỗ trợ, nhưng nhóm chịu trách
+nhiệm về việc phân tích, kiểm chứng và trình bày lời giải cuối cùng.
+
+## 11. Thời gian làm việc trong tuần 1
+
+**Số giờ dưới đây là ước tính theo thông tin nhóm cung cấp. Hai thành viên cần xác nhận lại để bảo đảm phản ánh đúng thời gian thực tế trước khi nộp.**
+
+| Thành viên | Số giờ làm việc | Nội dung công việc |
+|---|---:|---|
+| Trịnh Chí Bảo (25110009) | 10 giờ | Nghiên cứu yêu cầu, tìm hiểu External Merge Sort và Polyphase Merge, phân tích phần việc được giao. |
+| Lê Thanh Liêm (25110035) | 10 giờ | Nghiên cứu yêu cầu, tìm hiểu thuật toán và cấu trúc dữ liệu, thực hiện hand trace và chuẩn bị báo cáo. |
+| **Tổng cộng** | **20 giờ** | |
+
+## 12. Kế hoạch thực hiện tuần 2
+
+Trong tuần 2, nhóm sẽ tiếp tục nghiên cứu thuật toán, hoàn thiện thiết kế và bắt đầu lập trình các chức năng cần phát triển dựa trên mã nguồn hiện có. Công việc được phân chia theo nhiệm vụ đã nêu ở mục 7.2.
+
+| Thành viên | Công việc dự kiến | Kết quả cần đạt |
+|---|---|---|
+| Trịnh Chí Bảo (25110009) | Rà soát và bắt đầu cải thiện Classical K-way Merge; phân tích số lượt trộn dự kiến theo kích thước dữ liệu, dung lượng bộ đệm và giá trị K. | Có phần triển khai hoặc cải tiến ban đầu cho Classical K-way Merge và cơ sở phân tích số lượt trộn. |
+| Lê Thanh Liêm (25110035) | Nghiên cứu chi tiết và bắt đầu triển khai Polyphase Merge, bao gồm mô phỏng phân phối run và luân chuyển tape/stream; rà soát cách thống kê số byte đọc/ghi (I/O). | Có thiết kế và phần triển khai ban đầu cho Polyphase Merge, đồng thời xác định cách theo dõi I/O. |
+| Cả hai thành viên | Rà soát mã nguồn hiện có, thống nhất giao diện giữa các phần, tích hợp thay đổi, viết và chạy test case cơ bản. | Các phần việc bước đầu được tích hợp và có kết quả kiểm thử ban đầu. |
+
+**Kết quả dự kiến cuối tuần 2:**
+- Hoàn thiện thiết kế triển khai cho Classical K-way Merge và Polyphase Merge.
+- Bắt đầu lập trình hoặc cải thiện các chức năng được phân công.
+- Làm rõ cách phân phối run, luân chuyển tape/stream và thống kê I/O.
+- Tích hợp các thay đổi vào mã nguồn hiện có.
+- Kiểm thử những chức năng đã phát triển và ghi nhận các vấn đề cần xử lý trong tuần tiếp theo.
+
+---
+
+## Tài liệu và bằng chứng
+
+- **GitHub Repository:** https://github.com/LeThanhLiem298/LeThanhLiem298-External-Tape-Merge-Sort-Simulator
+- **Ảnh Hand Trace:** `evidence/week-1/hand-trace.jpg`
