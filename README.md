@@ -25,7 +25,8 @@ It also examines memory buffer usage, merge passes, and disk I/O operations.
 External-Tape-Merge-Sort-Simulator/
 ├── Week1/
 │   ├── Weekly_Report.md
-│   ├── Hand_Trace/
+├── evidence/week-1/
+│   ├── Hand_Trace.jpg
 ├── src/
 ├── README.md
 ```
