@@ -394,7 +394,59 @@ Trong lượt trộn thứ hai, hai run còn lại được trộn để tạo k
 
 ### 9.2. Thành viên 2 – Giải thích và trình bày hiểu biết
 
+**MSSV:** 25110009
 
+**Họ và tên:** Trịnh Chí Bảo
+
+**Hiểu biết về External Merge Sort:**
+
+External Merge Sort là thuật toán dùng để sắp xếp dữ liệu có kích thước
+vượt quá dung lượng RAM. Thay vì tải toàn bộ dữ liệu vào bộ nhớ, thuật
+toán chia dữ liệu thành các phần nhỏ, sắp xếp từng phần trong RAM rồi
+lưu thành các run. Sau đó, các run được trộn để tạo ra kết quả cuối
+cùng.
+
+**Giải thích mô phỏng bằng tay:**
+
+Dữ liệu đầu vào: `54, 19, 7, 38, 29, 12`
+
+Với dung lượng bộ đệm là hai phần tử, dữ liệu được chia thành ba run:
+
+- Run 1: `[54, 19]` → `[19, 54]`
+- Run 2: `[7, 38]` → `[7, 38]`
+- Run 3: `[29, 12]` → `[12, 29]`
+
+Trong lượt trộn thứ nhất, Run 1 và Run 2 được trộn thành
+`[7, 19, 38, 54]`, còn Run 3 giữ nguyên.
+
+Trong lượt trộn thứ hai, hai run còn lại được trộn để thu được:
+
+**Kết quả cuối cùng:** `[7, 12, 19, 29, 38, 54]`.
+
+**Các cấu trúc dữ liệu và phương pháp trộn chính:**
+
+- **Bộ đệm bộ nhớ:** Tạm thời lưu các khối dữ liệu trong RAM khi đọc,
+    sắp xếp và trộn.
+- **Min-Heap:** Duy trì phần tử hiện tại nhỏ nhất của mỗi run để hỗ
+    trợ chọn phần tử tiếp theo trong quá trình trộn.
+- **Classical K-way Merge:** Trộn nhiều run đã sắp xếp trong mỗi lượt.
+    Trong mô hình băng từ, phương pháp này thường sử dụng các băng từ
+    đầu vào và đầu ra riêng biệt.
+- **Polyphase Merge:** Phân phối các run trên nhiều băng từ theo cách
+    không đồng đều và thực hiện trộn theo lịch trình xác định nhằm hạn
+    chế các thao tác sao chép không cần thiết.
+
+**Các kiến thức DSA có liên quan:**
+
+1. Thuật toán sắp xếp: Sắp xếp các run ban đầu trong bộ nhớ.
+2. Min-Heap (Priority Queue): Chọn phần tử nhỏ nhất trong quá trình
+    trộn.
+3. Mảng và bộ đệm: Tạm thời lưu dữ liệu trong bộ nhớ.
+4. Chia để trị (Divide and Conquer): Chia tập dữ liệu lớn thành các run
+    nhỏ hơn rồi kết hợp kết quả đã sắp xếp.
+5. Phân tích thuật toán: So sánh thời gian CPU, mức sử dụng bộ nhớ và
+    chi phí I/O.
+6. Xử lý tệp: Đọc và ghi các tập dữ liệu lớn theo thứ tự tuần tự.
 
 ### 9.3. Cam kết học tập chung
 
