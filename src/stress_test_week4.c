@@ -22,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "tape.h"
 
 #if !defined(_WIN32) && defined(__unix__)
 #include <signal.h>
@@ -35,18 +36,10 @@
 
 #define DEFAULT_M 1000
 #define DEFAULT_K 2
-#define TOKEN_BUFFER_SIZE 128
 
 /* Logical text bytes consumed/emitted by the program, not device-level physical I/O.
  * Text-mode newline translation may make on-disk byte counts platform-dependent.
  */
-typedef struct {
-    unsigned long long bytes_read;
-    unsigned long long bytes_written;
-    size_t initial_runs;
-    size_t merge_passes;
-    size_t total_passes;
-} IOStats;
 
 typedef struct {
     int value;
@@ -218,72 +211,6 @@ static void run_list_destroy(RunList *list, bool remove_files) {
     list->capacity = 0;
 }
 
-static int read_next_int(FILE *stream, int *value, IOStats *stats) {
-    int c;
-    char token[TOKEN_BUFFER_SIZE];
-    size_t length = 0;
-    bool too_long = false;
-    bool contains_nul = false;
-    char *end = NULL;
-    long parsed;
-
-    if (stream == NULL || value == NULL) return -1;
-    if (ferror(stream)) {
-        fprintf(stderr, "Error: failed while reading a data file.\n");
-        return -1;
-    }
-    /* The previous token may already have consumed EOF; avoid probing again. */
-    if (feof(stream)) return 0;
-
-    do {
-        c = fgetc(stream);
-        if (c != EOF && stats != NULL) stats->bytes_read++;
-    } while (c != EOF && isspace((unsigned char)c));
-
-    if (c == EOF) {
-        if (ferror(stream)) {
-            fprintf(stderr, "Error: failed while reading a data file.\n");
-            return -1;
-        }
-        return 0;
-    }
-
-    while (c != EOF && !isspace((unsigned char)c)) {
-        if (c == '\0') {
-            contains_nul = true;
-        } else if (length + 1 < sizeof(token)) {
-            token[length++] = (char)c;
-        } else {
-            too_long = true;
-        }
-        c = fgetc(stream);
-        if (c != EOF && stats != NULL) stats->bytes_read++;
-    }
-    if (c == EOF && ferror(stream)) {
-        fprintf(stderr, "Error: failed while reading a data file.\n");
-        return -1;
-    }
-    token[length] = '\0';
-
-    if (contains_nul) {
-        fprintf(stderr, "Error: integer token contains a NUL byte.\n");
-        return -1;
-    }
-    if (too_long) {
-        fprintf(stderr, "Error: integer token is too long.\n");
-        return -1;
-    }
-    errno = 0;
-    parsed = strtol(token, &end, 10);
-    if (errno == ERANGE || end == token || *end != '\0' ||
-        parsed < INT_MIN || parsed > INT_MAX) {
-        fprintf(stderr, "Error: invalid integer token '%s'.\n", token);
-        return -1;
-    }
-
-    *value = (int)parsed;
-    return 1;
-}
 
 static int compare_ints(const void *left, const void *right) {
     int a = *(const int *)left;
@@ -367,15 +294,6 @@ static void heap_destroy(MinHeap *heap) {
     }
 }
 
-static bool write_int(FILE *stream, int value, IOStats *stats) {
-    char line[64];
-    int length = snprintf(line, sizeof(line), "%d\n", value);
-    if (length < 0 || (size_t)length >= sizeof(line)) return false;
-    if (fputs(line, stream) == EOF) return false;
-    if (stats != NULL) stats->bytes_written += (unsigned long long)length;
-    return true;
-}
-
 static bool create_initial_runs(const char *input_file, const char *output_file,
                                 size_t M, RunList *runs, IOStats *stats) {
     FILE *input = NULL;
@@ -403,7 +321,7 @@ static bool create_initial_runs(const char *input_file, const char *output_file,
         size_t count = 0;
         int status;
         while (count < M) {
-            status = read_next_int(input, &buffer[count], stats);
+            status = tape_read_int(input, &buffer[count], stats);
             if (status < 0) goto cleanup;
             if (status == 0) break;
             count++;
@@ -424,7 +342,7 @@ static bool create_initial_runs(const char *input_file, const char *output_file,
                 goto cleanup;
             }
             for (i = 0; i < count; ++i) {
-                if (!write_int(run_file, buffer[i], stats)) {
+                if (!tape_write_int(run_file, buffer[i], stats)) {
                     write_ok = false;
                     break;
                 }
@@ -489,7 +407,7 @@ static bool merge_runs(char *const input_runs[], size_t num_runs,
                     input_runs[i], strerror(errno));
             goto cleanup;
         }
-        status = read_next_int(input_files[i], &value, stats);
+        status = tape_read_int(input_files[i], &value, stats);
         if (status < 0) goto cleanup;
         if (status > 0 && !heap_insert(heap, (HeapNode){value, i})) {
             fprintf(stderr, "Error: merge heap capacity was exceeded.\n");
@@ -508,12 +426,12 @@ static bool merge_runs(char *const input_runs[], size_t num_runs,
         HeapNode smallest = heap_extract_min(heap);
         int next_value;
         int status;
-        if (!write_int(output, smallest.value, stats)) {
+        if (!tape_write_int(output, smallest.value, stats)) {
             fprintf(stderr, "Error: failed while writing merge temporary file '%s'.\n",
                     temp_path);
             goto cleanup;
         }
-        status = read_next_int(input_files[smallest.run_id], &next_value, stats);
+        status = tape_read_int(input_files[smallest.run_id], &next_value, stats);
         if (status < 0) goto cleanup;
         if (status > 0 && !heap_insert(heap, (HeapNode){next_value, smallest.run_id})) {
             fprintf(stderr, "Error: merge heap capacity was exceeded.\n");
@@ -1063,7 +981,7 @@ static bool file_matches_text(const char *filename, const char *expected_text) {
     bool matches = true;
     int c;
     if (filename == NULL || expected_text == NULL) return false;
-    file = fopen(filename, "rb");
+    file = fopen(filename, "r");
     if (file == NULL) return false;
     for (i = 0; expected_text[i] != '\0'; ++i) {
         c = fgetc(file);
@@ -1085,7 +1003,7 @@ static bool output_matches(const char *filename, const int *expected, size_t exp
     if (file == NULL) return false;
     for (;;) {
         int value;
-        int status = read_next_int(file, &value, &ignored);
+        int status = tape_read_int(file, &value, &ignored);
         if (status < 0) {
             matches = false;
             break;
@@ -1270,6 +1188,8 @@ static int run_tests(void) {
     static const int partial_expected[] = {1, 2, 3, 4, 5, 6, 7};
     static const int multiple_pass_expected[] = {-4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
     static const int extremes_expected[] = {INT_MIN, -1, 0, 1, INT_MAX};
+    static const int week1_trace_expected[] = {8, 10, 17, 25, 33, 42};
+
 
     static const TestCase cases[] = {
         {"empty input", "", 3, 2, NULL, 0, true},
@@ -1282,7 +1202,8 @@ static int run_tests(void) {
         {"multiple merge passes", "12 -4 7 1 0 11 3 8 -2 9 6 -1 4 10 2 5 -3", 2, 3, multiple_pass_expected, 17, true},
         {"INT_MIN/INT_MAX comparator safety", "2147483647 -2147483648 0 1 -1", 2, 2, extremes_expected, 5, true},
         {"malformed integer is rejected", "1\nnot_an_integer\n3\n", 2, 2, NULL, 0, false},
-        {"invalid merge order K=1 rejected", "1 2 3", 2, 1, NULL, 0, false}
+        {"invalid merge order K=1 rejected", "1 2 3", 2, 1, NULL, 0, false},
+        {"Week 1 hand trace (M=2, K=2)", "42 17 8 33 25 10", 2, 2, week1_trace_expected, 6, true}
     };
 
     size_t i;
