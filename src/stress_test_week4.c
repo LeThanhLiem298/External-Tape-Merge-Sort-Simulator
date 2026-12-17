@@ -1028,6 +1028,7 @@ typedef struct {
     const int *expected;
     size_t expected_count;
     bool should_succeed;
+    const IOStats *expected_stats;
 } TestCase;
 
 static bool run_one_test(const TestCase *test, size_t number) {
@@ -1081,6 +1082,19 @@ static bool run_one_test(const TestCase *test, size_t number) {
         passed = result == 0 && output_matches(output_path, test->expected, test->expected_count);
     else
         passed = result != 0;
+
+    if (passed && test->expected_stats != NULL) {
+        const IOStats *expected = test->expected_stats;
+        passed = stats.initial_runs == expected->initial_runs &&
+                 stats.merge_passes == expected->merge_passes &&
+                 stats.total_passes == expected->total_passes;
+        printf("  Initial runs: %zu (expected %zu)\n",
+               stats.initial_runs, expected->initial_runs);
+        printf("  Merge passes: %zu (expected %zu)\n",
+               stats.merge_passes, expected->merge_passes);
+        printf("  Total passes: %zu (expected %zu)\n",
+               stats.total_passes, expected->total_passes);
+    }
 
     (void)remove_owned_file(input_path, "test input");
     (void)remove_owned_file(output_path, "test output");
@@ -1190,21 +1204,29 @@ static int run_tests(void) {
     static const int extremes_expected[] = {INT_MIN, -1, 0, 1, INT_MAX};
     static const int week1_trace_expected[] = {8, 10, 17, 25, 33, 42};
 
+    static const IOStats week1_trace_stats = {
+        .initial_runs = 3,
+        .merge_passes = 2,
+        .total_passes = 3,
+    };
+
+
 
     static const TestCase cases[] = {
-        {"empty input", "", 3, 2, NULL, 0, true},
-        {"input smaller than M", "7\n-5\n0\n", 10, 2, small_expected, 3, true},
-        {"already sorted input", "1\n2\n3\n4\n5\n", 2, 2, sorted_expected, 5, true},
-        {"reverse-sorted input", "6\n5\n4\n3\n2\n1\n", 2, 3, reverse_expected, 6, true},
-        {"duplicate values", "9\n2\n2\n-1\n9\n2\n", 2, 2, duplicate_expected, 6, true},
-        {"negative values and zeros", "0 -10 8 0 -1 3\n", 3, 2, negative_expected, 6, true},
-        {"incomplete final chunk", "7 1 6 2 5 3 4", 3, 2, partial_expected, 7, true},
-        {"multiple merge passes", "12 -4 7 1 0 11 3 8 -2 9 6 -1 4 10 2 5 -3", 2, 3, multiple_pass_expected, 17, true},
-        {"INT_MIN/INT_MAX comparator safety", "2147483647 -2147483648 0 1 -1", 2, 2, extremes_expected, 5, true},
-        {"malformed integer is rejected", "1\nnot_an_integer\n3\n", 2, 2, NULL, 0, false},
-        {"invalid merge order K=1 rejected", "1 2 3", 2, 1, NULL, 0, false},
-        {"Week 1 hand trace (M=2, K=2)", "42 17 8 33 25 10", 2, 2, week1_trace_expected, 6, true}
+        {"empty input", "", 3, 2, NULL, 0, true, NULL},
+        {"input smaller than M", "7\n-5\n0\n", 10, 2, small_expected, 3, true, NULL},
+        {"already sorted input", "1\n2\n3\n4\n5\n", 2, 2, sorted_expected, 5, true, NULL},
+        {"reverse-sorted input", "6\n5\n4\n3\n2\n1\n", 2, 3, reverse_expected, 6, true, NULL},
+        {"duplicate values", "9\n2\n2\n-1\n9\n2\n", 2, 2, duplicate_expected, 6, true, NULL},
+        {"negative values and zeros", "0 -10 8 0 -1 3\n", 3, 2, negative_expected, 6, true, NULL},
+        {"incomplete final chunk", "7 1 6 2 5 3 4", 3, 2, partial_expected, 7, true, NULL},
+        {"multiple merge passes", "12 -4 7 1 0 11 3 8 -2 9 6 -1 4 10 2 5 -3", 2, 3, multiple_pass_expected, 17, true, NULL},
+        {"INT_MIN/INT_MAX comparator safety", "2147483647 -2147483648 0 1 -1", 2, 2, extremes_expected, 5, true, NULL},
+        {"malformed integer is rejected", "1\nnot_an_integer\n3\n", 2, 2, NULL, 0, false, NULL},
+        {"invalid merge order K=1 rejected", "1 2 3", 2, 1, NULL, 0, false, NULL},
+        {"Week 1 hand trace (M=2, K=2)", "42 17 8 33 25 10", 2, 2, week1_trace_expected, 6, true, &week1_trace_stats}
     };
+
 
     size_t i;
     size_t passed = 0;
