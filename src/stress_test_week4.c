@@ -423,7 +423,7 @@ static bool merge_runs(char *const input_runs[], size_t num_runs,
     }
 
     while (heap->size > 0) {
-        HeapNode smallest = heap_extract_min(heap);
+        HeapNode smallest = heap->items[0];
         int next_value;
         int status;
         if (!tape_write_int(output, smallest.value, stats)) {
@@ -433,12 +433,14 @@ static bool merge_runs(char *const input_runs[], size_t num_runs,
         }
         status = tape_read_int(input_files[smallest.run_id], &next_value, stats);
         if (status < 0) goto cleanup;
-        if (status > 0 && !heap_insert(heap, (HeapNode){next_value, smallest.run_id})) {
-            fprintf(stderr, "Error: merge heap capacity was exceeded.\n");
-            goto cleanup;
+        if (status > 0) {
+            heap->items[0] = (HeapNode){next_value, smallest.run_id};
+            heapify_down(heap, 0);
+        } else {
+            (void)heap_extract_min(heap);
         }
     }
-
+    
     if (fclose(output) != 0) {
         output = NULL;
         fprintf(stderr, "Error: failed to finish merge temporary file '%s'.\n", temp_path);
