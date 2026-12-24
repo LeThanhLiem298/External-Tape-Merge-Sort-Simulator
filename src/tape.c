@@ -5,6 +5,58 @@
 #include <limits.h>
 #include <stdlib.h>
 
+bool tape_stream_open(TapeStream *tape, const char *path,
+                      const char *mode, const IOConfig *config) {
+    size_t size = config ? config->block_size : 0;
+
+    if (tape == NULL || (path != NULL && mode == NULL))
+        return false;
+
+    tape->stream = NULL;
+    tape->buffer = NULL;
+
+    tape->stream = path ? fopen(path, mode) : tmpfile();
+
+    if (tape->stream == NULL)
+        return false;
+
+    if (size > 0) {
+        tape->buffer = malloc(size);
+
+        if (tape->buffer == NULL) {
+            tape_stream_close(tape);
+            return false;
+        }
+
+        if (setvbuf(tape->stream, tape->buffer,
+                    _IOFBF, size) != 0) {
+            tape_stream_close(tape);
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool tape_stream_close(TapeStream *tape) {
+    bool ok = true;
+
+    if (tape == NULL)
+        return false;
+
+    if (tape->stream != NULL) {
+        if (fclose(tape->stream) != 0)
+            ok = false;
+    }
+
+    free(tape->buffer);
+
+    tape->stream = NULL;
+    tape->buffer = NULL;
+
+    return ok;
+}
+
 int tape_read_int(FILE *stream, int *value, IOStats *stats) {
     int c;
     char token[TOKEN_BUFFER_SIZE];
