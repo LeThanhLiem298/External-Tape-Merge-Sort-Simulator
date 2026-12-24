@@ -1,0 +1,8 @@
+Phase 1: 32 values
+Phase 2: 30 values
+Phase 3: 30 values
+Phase 4: 32 values
+Phase 5: 26 values
+Phase 6: 42 values
+[PASS] algo=kway      N=42 size=159B M=2 K=2 block=4096 | runs=21 merge_passes=5 poly_phases=0 | read=673B write=673B | wall=30.005ms cpu=31.250ms
+[PASS] algo=polyphase N=42 size=159B M=2 K=2 block=4096 | runs=21 merge_passes=0 poly_phases=6 | read=1061B write=1019B | wall=1.205ms cpu=0.000ms
