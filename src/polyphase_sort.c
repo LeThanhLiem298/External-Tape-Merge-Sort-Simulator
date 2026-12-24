@@ -218,7 +218,8 @@ static bool merge_one_run(
     PolyphaseTapeReader *reader_a,
     PolyphaseTapeReader *reader_b,
     FILE *output,
-    IOStats *stats
+    IOStats *stats,
+    unsigned long long *merged_values
 ) {
     int value_a = 0;
     int value_b = 0;
@@ -228,7 +229,7 @@ static bool merge_one_run(
 
     if (reader_a == NULL || reader_b == NULL ||
         reader_a->stream == NULL || reader_b->stream == NULL ||
-        output == NULL || stats == NULL)
+        output == NULL || stats == NULL || merged_values == NULL)
         return false;
 
     if (polyphase_begin_run(reader_a) != 1 ||
@@ -264,7 +265,11 @@ static bool merge_one_run(
         }
     }
 
-    return status_a == 0 && status_b == 0;
+    if (status_a != 0 || status_b != 0)
+        return false;
+
+    *merged_values += (unsigned long long)output_length;
+    return true;
 }
 
 // Rotate tape roles until one run remains and return its tape index.
@@ -277,6 +282,7 @@ static int run_polyphase_phases(
         return -1;
 
     while (run_counts[0] + run_counts[1] + run_counts[2] > 1) {
+        unsigned long long phase_values = 0;
         size_t output_index = 0;
         size_t input_a_index;
         size_t input_b_index;
@@ -316,7 +322,8 @@ static int run_polyphase_phases(
                     &reader_a,
                     &reader_b,
                     tapes[output_index].stream,
-                    stats))
+                    stats,
+                    &phase_values))
                 return -1;
         }
 
@@ -331,6 +338,10 @@ static int run_polyphase_phases(
         run_counts[output_index] = pairs;
 
         stats->merge_passes++;
+        if (getenv("POLYPHASE_TRACE") != NULL) {
+            fprintf(stderr, "Phase %zu: %llu values\n",
+                    stats->merge_passes, phase_values);
+        }
     }
 
     for (int i = 0; i < 3; i++) {

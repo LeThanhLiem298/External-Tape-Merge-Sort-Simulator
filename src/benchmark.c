@@ -14,6 +14,28 @@
 #include <sys/stat.h>
 #endif
 
+static double process_cpu_ms(void) {
+#ifdef _WIN32
+    FILETIME creation, exit_time, kernel, user;
+    ULARGE_INTEGER kernel_time, user_time;
+
+    if (!GetProcessTimes(GetCurrentProcess(), &creation, &exit_time,
+                         &kernel, &user)) {
+        return -1.0;
+    }
+
+    kernel_time.LowPart = kernel.dwLowDateTime;
+    kernel_time.HighPart = kernel.dwHighDateTime;
+    user_time.LowPart = user.dwLowDateTime;
+    user_time.HighPart = user.dwHighDateTime;
+    return ((double)kernel_time.QuadPart + (double)user_time.QuadPart) / 10000.0;
+#else
+    clock_t now = clock();
+    if (now == (clock_t)-1) return -1.0;
+    return (double)now * 1000.0 / CLOCKS_PER_SEC;
+#endif
+}
+
 static double monotonic_ms(void) {
 #ifdef _WIN32
     static LARGE_INTEGER freq = {0};
@@ -152,7 +174,7 @@ static int benchmark_run_algorithm(const char *algorithm_name,
                                    BenchmarkResult *result) {
     IOStats stats;
     double wall_start, wall_end;
-    clock_t cpu_start, cpu_end;
+    double cpu_start, cpu_end;
     int sort_ok;
 
     if (input_file == NULL || output_file == NULL || result == NULL || sort_fn == NULL) {
@@ -170,11 +192,11 @@ static int benchmark_run_algorithm(const char *algorithm_name,
 
     /* Measure only the sorting execution time (including internal file I/O). */
     wall_start = monotonic_ms();
-    cpu_start = clock();
+    cpu_start = process_cpu_ms();
 
     sort_ok = sort_fn(input_file, output_file, M, K, config, &stats);
 
-    cpu_end = clock();
+    cpu_end = process_cpu_ms();
     wall_end = monotonic_ms();
 
     if (!sort_ok) return 0;
@@ -192,8 +214,8 @@ static int benchmark_run_algorithm(const char *algorithm_name,
     result->wall_time_ms = (wall_start >= 0.0 && wall_end >= 0.0)
                                ? (wall_end - wall_start)
                                : -1.0;
-    result->cpu_time_ms = (cpu_start != (clock_t)-1 && cpu_end != (clock_t)-1)
-                              ? ((double)(cpu_end - cpu_start) * 1000.0 / (double)CLOCKS_PER_SEC)
+    result->cpu_time_ms = (cpu_start >= 0.0 && cpu_end >= cpu_start)
+                              ? (cpu_end - cpu_start)
                               : -1.0;
     return 1;
 }
