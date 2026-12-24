@@ -5,6 +5,7 @@
 #include <limits.h>
 #include <stdlib.h>
 
+// Open a file or temporary stream with optional buffering.
 bool tape_stream_open(TapeStream *tape, const char *path,
                       const char *mode, const IOConfig *config) {
     size_t size = config ? config->block_size : 0;
@@ -38,6 +39,7 @@ bool tape_stream_open(TapeStream *tape, const char *path,
     return true;
 }
 
+// Close the stream and release its buffer.
 bool tape_stream_close(TapeStream *tape) {
     bool ok = true;
 
@@ -57,6 +59,7 @@ bool tape_stream_close(TapeStream *tape) {
     return ok;
 }
 
+// Read and validate an integer, counting logical bytes read.
 int tape_read_int(FILE *stream, int *value, IOStats *stats) {
     int c;
     char token[TOKEN_BUFFER_SIZE];
@@ -71,7 +74,7 @@ int tape_read_int(FILE *stream, int *value, IOStats *stats) {
         fprintf(stderr, "Error: failed while reading a data file.\n");
         return -1;
     }
-    /* The previous token may already have consumed EOF; avoid probing again. */
+    // The previous token may already have consumed EOF; avoid probing again.
     if (feof(stream)) return 0;
 
     do {
@@ -124,6 +127,7 @@ int tape_read_int(FILE *stream, int *value, IOStats *stats) {
     return 1;
 }
 
+// Write an integer and count the logical bytes written.
 bool tape_write_int(FILE *stream, int value, IOStats *stats) {
     char line[64];
     int length = snprintf(line, sizeof(line), "%d\n", value);
