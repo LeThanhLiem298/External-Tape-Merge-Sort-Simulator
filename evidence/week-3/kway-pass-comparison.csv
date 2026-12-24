@@ -1,0 +1,8 @@
+N,M,K,expected_runs,actual_runs,expected_merge_passes,actual_merge_passes,output_check
+6,2,2,3,3,2,2,PASS
+100,10,2,10,10,4,4,PASS
+100,10,3,10,10,3,3,PASS
+100,10,5,10,10,2,2,PASS
+1000,50,4,20,20,3,3,PASS
+5,10,2,1,1,0,0,PASS
+0,10,2,0,0,0,0,PASS
