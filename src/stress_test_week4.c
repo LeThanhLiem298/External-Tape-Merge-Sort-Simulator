@@ -1,17 +1,15 @@
 /*
- * External sort and grouped k-way merging benchmark (C11).
+ * External sort and grouped k-way merging benchmark / test driver (C11).
  *
- * Build:
- *    GCC:   gcc -std=c11 -Wall -Wextra -Wpedantic -O2 stress_test_week4_fixed.c -o external_sort
- *    Clang: clang -std=c11 -Wall -Wextra -Wpedantic -O2 stress_test_week4_fixed.c -o external_sort
- *    MSVC (not yet verified): cl /std:c11 /W4 /O2 stress_test_week4_fixed.c /Fe:external_sort.exe
+ * Build (after extracting kway_sort.c/.h):
+ *    GCC:   gcc -std=c11 -O2 -Wall -Wextra -Wpedantic .\src\stress_test_week4.c .\src\kway_sort.c .\src\tape.c -o .\external_sort_ucrt.exe
  *
  * Usage:
- *    ./external_sort                      Run benchmark table (N = 5k, 20k, 100k, 1,000k)
- *    ./external_sort --benchmark          Run benchmark table (N = 5k, 20k, 100k, 1,000k)
- *    ./external_sort --test               Run built-in correctness tests
- *    ./external_sort --stress             Run heavy failure path & stress tests
- *    ./external_sort INPUT OUTPUT [M [K]] Sort integers from INPUT into OUTPUT
+ *    ./external_sort_ucrt.exe                      Run benchmark table (N = 5k, 20k, 100k, 1,000k)
+ *    ./external_sort_ucrt.exe --benchmark          Run benchmark table (N = 5k, 20k, 100k, 1,000k)
+ *    ./external_sort_ucrt.exe --test               Run built-in correctness tests
+ *    ./external_sort_ucrt.exe --stress             Run heavy failure path & stress tests
+ *    ./external_sort_ucrt.exe INPUT OUTPUT [M [K]] Sort integers from INPUT into OUTPUT
  */
 
 #include <ctype.h>
@@ -23,50 +21,18 @@
 #include <string.h>
 #include <time.h>
 #include "tape.h"
+#include "kway_sort.h"
 
 #if !defined(_WIN32) && defined(__unix__)
 #include <signal.h>
 #include <sys/resource.h>
 #endif
 
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#endif
-
 #define DEFAULT_M 1000
 #define DEFAULT_K 2
 
-/* Logical text bytes consumed/emitted by the program, not device-level physical I/O.
- * Text-mode newline translation may make on-disk byte counts platform-dependent.
- */
-
-typedef struct {
-    int value;
-    size_t run_id;
-} HeapNode;
-
-typedef struct {
-    HeapNode *items;
-    size_t size;
-    size_t capacity;
-} MinHeap;
-
-typedef struct {
-    char **items;
-    size_t count;
-    size_t capacity;
-} RunList;
-
 static unsigned long long g_temp_counter = 0;
 
-/*
- * Create a unique temporary file in the same directory as base_path.
- * fopen(..., "wx") uses C11 exclusive creation: an existing file is never
- * truncated. If another process wins a name race, retry with a new suffix.
- * Keeping the file beside the destination also keeps final rename/replace on
- * the same filesystem, which is required for atomic replacement on POSIX.
- */
 static char *create_temp_file_near(const char *base_path,
                                    size_t pass,
                                    size_t index,
@@ -150,462 +116,12 @@ static char *create_temp_file_near(const char *base_path,
     return NULL;
 }
 
-static bool run_list_push_owned(RunList *list, char *path) {
-    char **new_items;
-    size_t new_capacity;
-
-    if (list == NULL || path == NULL) return false;
-    if (list->count == list->capacity) {
-        new_capacity = (list->capacity == 0) ? 8 : list->capacity * 2;
-        if (new_capacity < list->capacity ||
-            new_capacity > ((size_t)-1) / sizeof(*list->items))
-            return false;
-        new_items = (char **)realloc(list->items, new_capacity * sizeof(*list->items));
-        if (new_items == NULL) return false;
-        list->items = new_items;
-        list->capacity = new_capacity;
-    }
-    list->items[list->count++] = path;
-    return true;
-}
-
 static bool remove_owned_file(const char *path, const char *purpose) {
     if (path == NULL) return true;
     if (remove(path) == 0 || errno == ENOENT) return true;
     fprintf(stderr, "Warning: cannot remove %s '%s': %s\n",
             purpose != NULL ? purpose : "temporary file", path, strerror(errno));
     return false;
-}
-
-/* Replace destination only after source is complete. Both paths are created
- * in the same directory, so this operation is atomic on POSIX filesystems. */
-static bool replace_file(const char *source, const char *destination) {
-#ifdef _WIN32
-    if (MoveFileExA(source, destination,
-                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0)
-        return true;
-    fprintf(stderr, "Error: cannot replace output file '%s' (Windows error %lu).\n",
-            destination, (unsigned long)GetLastError());
-    return false;
-#else
-    if (rename(source, destination) == 0) return true;
-    fprintf(stderr, "Error: cannot replace output file '%s': %s\n",
-            destination, strerror(errno));
-    return false;
-#endif
-}
-
-static void run_list_destroy(RunList *list, bool remove_files) {
-    size_t i;
-    if (list == NULL) return;
-    for (i = 0; i < list->count; ++i) {
-        if (list->items[i] != NULL) {
-            if (remove_files)
-                (void)remove_owned_file(list->items[i], "temporary run");
-            free(list->items[i]);
-        }
-    }
-    free(list->items);
-    list->items = NULL;
-    list->count = 0;
-    list->capacity = 0;
-}
-
-
-static int compare_ints(const void *left, const void *right) {
-    int a = *(const int *)left;
-    int b = *(const int *)right;
-    return (a > b) - (a < b);
-}
-
-static MinHeap *heap_create(size_t capacity) {
-    MinHeap *heap;
-    if (capacity == 0 || capacity > ((size_t)-1) / sizeof(HeapNode)) return NULL;
-    heap = (MinHeap *)malloc(sizeof(*heap));
-    if (heap == NULL) return NULL;
-    heap->items = (HeapNode *)malloc(capacity * sizeof(*heap->items));
-    if (heap->items == NULL) {
-        free(heap);
-        return NULL;
-    }
-    heap->size = 0;
-    heap->capacity = capacity;
-    return heap;
-}
-
-static bool node_less(HeapNode a, HeapNode b) {
-    if (a.value != b.value) return a.value < b.value;
-    return a.run_id < b.run_id;
-}
-
-static bool heap_insert(MinHeap *heap, HeapNode node) {
-    size_t i;
-    if (heap == NULL || heap->size >= heap->capacity) return false;
-    i = heap->size++;
-    heap->items[i] = node;
-    while (i > 0) {
-        size_t parent = (i - 1) / 2;
-        if (!node_less(heap->items[i], heap->items[parent])) break;
-        {
-            HeapNode temp = heap->items[i];
-            heap->items[i] = heap->items[parent];
-            heap->items[parent] = temp;
-        }
-        i = parent;
-    }
-    return true;
-}
-
-static void heapify_down(MinHeap *heap, size_t i) {
-    for (;;) {
-        size_t smallest = i;
-        size_t left = 2 * i + 1;
-        size_t right = left + 1;
-        if (left < heap->size && node_less(heap->items[left], heap->items[smallest]))
-            smallest = left;
-        if (right < heap->size && node_less(heap->items[right], heap->items[smallest]))
-            smallest = right;
-        if (smallest == i) break;
-        {
-            HeapNode temp = heap->items[i];
-            heap->items[i] = heap->items[smallest];
-            heap->items[smallest] = temp;
-        }
-        i = smallest;
-    }
-}
-
-static HeapNode heap_extract_min(MinHeap *heap) {
-    HeapNode result = {0, 0};
-    if (heap == NULL || heap->size == 0) return result;
-    result = heap->items[0];
-    heap->size--;
-    if (heap->size > 0) {
-        heap->items[0] = heap->items[heap->size];
-        heapify_down(heap, 0);
-    }
-    return result;
-}
-
-static void heap_destroy(MinHeap *heap) {
-    if (heap != NULL) {
-        free(heap->items);
-        free(heap);
-    }
-}
-
-static bool create_initial_runs(const char *input_file, const char *output_file,
-                                size_t M, RunList *runs, IOStats *stats) {
-    FILE *input = NULL;
-    int *buffer = NULL;
-    bool ok = false;
-
-    if (M == 0 || M > ((size_t)-1) / sizeof(*buffer)) {
-        fprintf(stderr, "Error: M is outside the supported range.\n");
-        return false;
-    }
-    input = fopen(input_file, "r");
-    if (input == NULL) {
-        fprintf(stderr, "Error: cannot open input file '%s': %s\n",
-                input_file, strerror(errno));
-        return false;
-    }
-    buffer = (int *)malloc(M * sizeof(*buffer));
-    if (buffer == NULL) {
-        fprintf(stderr, "Error: cannot allocate the M-sized RAM buffer.\n");
-        (void)fclose(input);
-        return false;
-    }
-
-    for (;;) {
-        size_t count = 0;
-        int status;
-        while (count < M) {
-            status = tape_read_int(input, &buffer[count], stats);
-            if (status < 0) goto cleanup;
-            if (status == 0) break;
-            count++;
-        }
-        if (count == 0) break;
-
-        qsort(buffer, count, sizeof(*buffer), compare_ints);
-        {
-            FILE *run_file = NULL;
-            char *run_path = create_temp_file_near(output_file, 0, runs->count,
-                                                   &run_file);
-            size_t i;
-            bool write_ok = true;
-            if (run_path == NULL || run_file == NULL) {
-                fprintf(stderr, "Error: cannot create a unique temporary run: %s\n",
-                        strerror(errno));
-                free(run_path);
-                goto cleanup;
-            }
-            for (i = 0; i < count; ++i) {
-                if (!tape_write_int(run_file, buffer[i], stats)) {
-                    write_ok = false;
-                    break;
-                }
-            }
-            if (fclose(run_file) != 0) write_ok = false;
-            if (!write_ok) {
-                fprintf(stderr, "Error: failed to write a temporary run.\n");
-                (void)remove_owned_file(run_path, "temporary run");
-                free(run_path);
-                goto cleanup;
-            }
-            if (!run_list_push_owned(runs, run_path)) {
-                fprintf(stderr, "Error: cannot grow the temporary-run list.\n");
-                (void)remove_owned_file(run_path, "temporary run");
-                free(run_path);
-                goto cleanup;
-            }
-        }
-        if (count < M) break;
-    }
-    ok = true;
-
-cleanup:
-    free(buffer);
-    if (fclose(input) != 0) {
-        fprintf(stderr, "Error: failed to close input file '%s'.\n", input_file);
-        ok = false;
-    }
-    return ok;
-}
-
-static bool merge_runs(char *const input_runs[], size_t num_runs,
-                       const char *temp_base, size_t pass, size_t index,
-                       IOStats *stats, char **output_run_path) {
-    FILE **input_files = NULL;
-    FILE *output = NULL;
-    MinHeap *heap = NULL;
-    char *temp_path = NULL;
-    bool ok = false;
-    size_t i;
-
-    if (output_run_path == NULL || num_runs == 0) return false;
-    *output_run_path = NULL;
-    if (num_runs > ((size_t)-1) / sizeof(*input_files)) return false;
-    input_files = (FILE **)calloc(num_runs, sizeof(*input_files));
-    if (input_files == NULL) {
-        fprintf(stderr, "Error: cannot allocate merge input handles.\n");
-        goto cleanup;
-    }
-    heap = heap_create(num_runs);
-    if (heap == NULL) {
-        fprintf(stderr, "Error: cannot allocate the merge min-heap.\n");
-        goto cleanup;
-    }
-
-    for (i = 0; i < num_runs; ++i) {
-        int value;
-        int status;
-        input_files[i] = fopen(input_runs[i], "r");
-        if (input_files[i] == NULL) {
-            fprintf(stderr, "Error: cannot open temporary run '%s': %s\n",
-                    input_runs[i], strerror(errno));
-            goto cleanup;
-        }
-        status = tape_read_int(input_files[i], &value, stats);
-        if (status < 0) goto cleanup;
-        if (status > 0 && !heap_insert(heap, (HeapNode){value, i})) {
-            fprintf(stderr, "Error: merge heap capacity was exceeded.\n");
-            goto cleanup;
-        }
-    }
-
-    temp_path = create_temp_file_near(temp_base, pass, index, &output);
-    if (temp_path == NULL || output == NULL) {
-        fprintf(stderr, "Error: cannot create a unique merge output file: %s\n",
-                strerror(errno));
-        goto cleanup;
-    }
-
-    while (heap->size > 0) {
-        HeapNode smallest = heap->items[0];
-        int next_value;
-        int status;
-        if (!tape_write_int(output, smallest.value, stats)) {
-            fprintf(stderr, "Error: failed while writing merge temporary file '%s'.\n",
-                    temp_path);
-            goto cleanup;
-        }
-        status = tape_read_int(input_files[smallest.run_id], &next_value, stats);
-        if (status < 0) goto cleanup;
-        if (status > 0) {
-            heap->items[0] = (HeapNode){next_value, smallest.run_id};
-            heapify_down(heap, 0);
-        } else {
-            (void)heap_extract_min(heap);
-        }
-    }
-    
-    if (fclose(output) != 0) {
-        output = NULL;
-        fprintf(stderr, "Error: failed to finish merge temporary file '%s'.\n", temp_path);
-        goto cleanup;
-    }
-    output = NULL;
-    ok = true;
-
-cleanup:
-    if (output != NULL) {
-        if (fclose(output) != 0) ok = false;
-    }
-    if (input_files != NULL) {
-        for (i = 0; i < num_runs; ++i) {
-            if (input_files[i] != NULL && fclose(input_files[i]) != 0) {
-                fprintf(stderr, "Error: failed to close temporary input run '%s'.\n",
-                        input_runs[i]);
-                ok = false;
-            }
-        }
-    }
-    if (!ok && temp_path != NULL)
-        (void)remove_owned_file(temp_path, "incomplete merge file");
-    free(input_files);
-    heap_destroy(heap);
-
-    if (ok) *output_run_path = temp_path;
-    else free(temp_path);
-    return ok;
-}
-
-static bool create_empty_output(const char *output_file) {
-    FILE *output = NULL;
-    char *temp_path = create_temp_file_near(output_file, 0, 0, &output);
-    bool ok;
-    if (temp_path == NULL || output == NULL) {
-        fprintf(stderr, "Error: cannot create temporary output beside '%s': %s\n",
-                output_file, strerror(errno));
-        free(temp_path);
-        return false;
-    }
-    ok = fclose(output) == 0;
-    if (!ok) fprintf(stderr, "Error: failed to finish temporary empty output.\n");
-    if (ok) ok = replace_file(temp_path, output_file);
-    if (!ok) (void)remove_owned_file(temp_path, "temporary output");
-    free(temp_path);
-    return ok;
-}
-
-static bool move_single_run_to_output(const char *run_path, const char *output_file) {
-    /* rename/MoveFileEx replaces only after the completed run already exists. */
-    return replace_file(run_path, output_file);
-}
-
-static int external_sort(const char *input_file, const char *output_file,
-                          int M, int K, IOStats *stats) {
-    RunList current = {0};
-
-    if (stats == NULL || input_file == NULL || output_file == NULL ||
-        M <= 0 || K < 2) {
-        fprintf(stderr, "Error: input/output paths must be supplied, M must be > 0, and K must be >= 2.\n");
-        return -1;
-    }
-    memset(stats, 0, sizeof(*stats));
-
-    if (!create_initial_runs(input_file, output_file, (size_t)M, &current, stats)) {
-        run_list_destroy(&current, true);
-        return -1;
-    }
-    stats->initial_runs = current.count;
-    stats->total_passes = 1;
-
-    if (current.count == 0) {
-        bool ok = create_empty_output(output_file);
-        run_list_destroy(&current, false);
-        return ok ? 0 : -1;
-    }
-    if (current.count == 1) {
-        bool ok = move_single_run_to_output(current.items[0], output_file);
-        if (ok) {
-            free(current.items[0]);
-            current.items[0] = NULL;
-        }
-        run_list_destroy(&current, !ok);
-        return ok ? 0 : -1;
-    }
-
-    while (current.count > 1) {
-        RunList next = {0};
-        size_t i;
-        bool final_pass = current.count <= (size_t)K;
-
-        if (final_pass) {
-            char *final_path = NULL;
-            bool merged = merge_runs(current.items, current.count, output_file,
-                                     stats->merge_passes + 1, 0, stats, &final_path);
-            if (merged) merged = replace_file(final_path, output_file);
-            if (!merged && final_path != NULL)
-                (void)remove_owned_file(final_path, "final temporary output");
-            free(final_path);
-            run_list_destroy(&current, true);
-            if (!merged) return -1;
-            stats->merge_passes++;
-            stats->total_passes++;
-            return 0;
-        }
-
-        for (i = 0; i < current.count; i += (size_t)K) {
-            size_t group_count = current.count - i;
-            if (group_count > (size_t)K) group_count = (size_t)K;
-
-            if (group_count == 1) {
-                char *path = current.items[i];
-                if (!run_list_push_owned(&next, path)) {
-                    fprintf(stderr, "Error: cannot grow the next-run list.\n");
-                    run_list_destroy(&next, true);
-                    run_list_destroy(&current, true);
-                    return -1;
-                }
-                current.items[i] = NULL;
-            } else {
-                char *new_path = NULL;
-                if (!merge_runs(&current.items[i], group_count, output_file,
-                                stats->merge_passes + 1, next.count,
-                                stats, &new_path)) {
-                    run_list_destroy(&next, true);
-                    run_list_destroy(&current, true);
-                    return -1;
-                }
-                if (!run_list_push_owned(&next, new_path)) {
-                    fprintf(stderr, "Error: cannot grow the next-run list.\n");
-                    (void)remove_owned_file(new_path, "new merge run");
-                    free(new_path);
-                    run_list_destroy(&next, true);
-                    run_list_destroy(&current, true);
-                    return -1;
-                }
-                {
-                    size_t j;
-                    for (j = 0; j < group_count; ++j) {
-                        (void)remove_owned_file(current.items[i + j], "consumed input run");
-                        free(current.items[i + j]);
-                        current.items[i + j] = NULL;
-                    }
-                }
-            }
-        }
-
-        run_list_destroy(&current, true);
-        current = next;
-        stats->merge_passes++;
-        stats->total_passes++;
-    }
-
-    if (current.count == 1) {
-        bool ok = move_single_run_to_output(current.items[0], output_file);
-        if (ok) {
-            free(current.items[0]);
-            current.items[0] = NULL;
-        }
-        run_list_destroy(&current, !ok);
-        return ok ? 0 : -1;
-    }
-    run_list_destroy(&current, true);
-    return create_empty_output(output_file) ? 0 : -1;
 }
 
 static bool generate_random_file(FILE *file, int count) {
@@ -713,7 +229,7 @@ static int run_benchmark(void) {
             double total_io_mb;
             size_t theoretical;
 
-            if (external_sort(input_file, output_file, M, K, &stats) != 0) {
+            if (!kway_sort(input_file, output_file, (size_t)M, (size_t)K, NULL, &stats)) {
                 fprintf(stderr, "Error: benchmark sort failed for N=%d, K=%d.\n", N, K);
                 goto cleanup;
             }
@@ -798,7 +314,7 @@ static int stress_final_write_failure_preserves_output(void) {
     limit_changed = true;
 
     (void)fflush(stdout);
-    sort_result = external_sort(input_path, output_path, 100, 3, &stats);
+    sort_result = kway_sort(input_path, output_path, 100, 3, NULL, &stats);
 
     if (setrlimit(RLIMIT_FSIZE, &original_limit) != 0) {
         fprintf(stderr, "Error: could not restore the original file-size limit.\n");
@@ -808,7 +324,7 @@ static int stress_final_write_failure_preserves_output(void) {
     if (signal(SIGXFSZ, original_handler) == SIG_ERR) goto cleanup;
     handler_changed = false;
 
-    if (sort_result == 0 || stats.initial_runs != 3) goto cleanup;
+    if (sort_result != 0 || stats.initial_runs != 3) goto cleanup;
     preserved = file_matches_text(output_path, "PRESERVE_FINAL_OUTPUT\n");
     goto cleanup;
 
@@ -863,8 +379,8 @@ static int run_stress_test(void) {
         file = NULL;
         malformed_out = create_temp_file_near("stress_malformed_output", 0, 0, &file);
         if (file != NULL) { if (fclose(file) != 0) ok = false; file = NULL; }
-        result = (ok && malformed_out != NULL) ? external_sort(malformed_in, malformed_out, 5, 2, &stats) : 0;
-        if (ok && malformed_out != NULL && result != 0) printf(" -> Status: PASS (malformed token rejected)\n");
+        result = (ok && malformed_out != NULL) ? kway_sort(malformed_in, malformed_out, 5, 2, NULL, &stats) : 1;
+        if (ok && malformed_out != NULL && result == 0) printf(" -> Status: PASS (malformed token rejected)\n");
         else { printf(" -> Status: FAIL (fixture creation or rejection failed)\n"); failures++; }
     } else { printf(" -> Status: FAIL (cannot create fixture)\n"); failures++; }
 
@@ -880,8 +396,8 @@ static int run_stress_test(void) {
         file = NULL;
         overlong_out = create_temp_file_near("stress_overlong_output", 0, 0, &file);
         if (file != NULL) { if (fclose(file) != 0) ok = false; file = NULL; }
-        result = (ok && overlong_out != NULL) ? external_sort(overlong_in, overlong_out, 5, 2, &stats) : 0;
-        if (ok && overlong_out != NULL && result != 0) printf(" -> Status: PASS (overlong token rejected)\n");
+        result = (ok && overlong_out != NULL) ? kway_sort(overlong_in, overlong_out, 5, 2, NULL, &stats) : 1;
+        if (ok && overlong_out != NULL && result == 0) printf(" -> Status: PASS (overlong token rejected)\n");
         else { printf(" -> Status: FAIL (fixture creation or rejection failed)\n"); failures++; }
     } else { printf(" -> Status: FAIL (cannot create fixture)\n"); failures++; }
 
@@ -895,8 +411,8 @@ static int run_stress_test(void) {
         file = NULL;
         nul_out = create_temp_file_near("stress_nul_output", 0, 0, &file);
         if (file != NULL) { if (fclose(file) != 0) ok = false; file = NULL; }
-        result = (ok && nul_out != NULL) ? external_sort(nul_in, nul_out, 1, 2, &stats) : 0;
-        if (ok && nul_out != NULL && result != 0) printf(" -> Status: PASS (binary-corrupted token rejected)\n");
+        result = (ok && nul_out != NULL) ? kway_sort(nul_in, nul_out, 1, 2, NULL, &stats) : 1;
+        if (ok && nul_out != NULL && result == 0) printf(" -> Status: PASS (binary-corrupted token rejected)\n");
         else { printf(" -> Status: FAIL (fixture creation or rejection failed)\n"); failures++; }
     } else { printf(" -> Status: FAIL (cannot create fixture)\n"); failures++; }
 
@@ -908,8 +424,8 @@ static int run_stress_test(void) {
         if (fclose(file) != 0) ok = false;
         file = NULL;
         /* Existing directory: temp runs can be created beside it, but it cannot be replaced. */
-        result = ok ? external_sort(valid_in, ".", 2, 2, &stats) : 0;
-        if (ok && result != 0 && stats.initial_runs == 3)
+        result = ok ? kway_sort(valid_in, ".", 2, 2, NULL, &stats) : 1;
+        if (ok && result == 0 && stats.initial_runs == 3)
             printf(" -> Status: PASS (merge completed to a temp file; replacing a directory was rejected)\n");
         else { printf(" -> Status: FAIL (expected destination failure was not detected)\n"); failures++; }
     } else { printf(" -> Status: FAIL (cannot create fixture)\n"); failures++; }
@@ -927,8 +443,8 @@ static int run_stress_test(void) {
             if (fclose(file) != 0) ok = false;
             file = NULL;
         } else ok = false;
-        result = ok ? external_sort(preserve_in, preserve_out, 1, 2, &stats) : 0;
-        if (ok && result != 0) {
+        result = ok ? kway_sort(preserve_in, preserve_out, 1, 2, NULL, &stats) : 1;
+        if (ok && result == 0) {
             bool preserved = file_matches_text(preserve_out, "PRESERVE_ME\n");
             if (preserved) printf(" -> Status: PASS (pre-existing destination contents preserved)\n");
             else { printf(" -> Status: FAIL (existing destination changed after failed input)\n"); failures++; }
@@ -1079,11 +595,11 @@ static bool run_one_test(const TestCase *test, size_t number) {
     }
     output_reservation = NULL;
 
-    result = external_sort(input_path, output_path, test->M, test->K, &stats);
+    result = kway_sort(input_path, output_path, (size_t)test->M, (size_t)test->K, NULL, &stats);
     if (test->should_succeed)
-        passed = result == 0 && output_matches(output_path, test->expected, test->expected_count);
+        passed = result == 1 && output_matches(output_path, test->expected, test->expected_count);
     else
-        passed = result != 0;
+        passed = result == 0;
 
     if (passed && test->expected_stats != NULL) {
         const IOStats *expected = test->expected_stats;
@@ -1147,8 +663,8 @@ static bool run_embedded_nul_test(void) {
         free(input_path); free(output_path);
         return false;
     }
-    result = external_sort(input_path, output_path, 1, 2, &stats);
-    passed = result != 0;
+    result = kway_sort(input_path, output_path, 1, 2, NULL, &stats);
+    passed = result == 0;
     (void)remove_owned_file(input_path, "test input");
     (void)remove_owned_file(output_path, "test output");
     free(input_path); free(output_path);
@@ -1184,8 +700,8 @@ static bool run_output_preservation_test(void) {
     if (input != NULL) (void)fclose(input);
     if (output != NULL) (void)fclose(output);
 
-    result = setup_ok ? external_sort(input_path, output_path, 1, 2, &stats) : 0;
-    if (setup_ok && result != 0)
+    result = setup_ok ? kway_sort(input_path, output_path, 1, 2, NULL, &stats) : 1;
+    if (setup_ok && result == 0)
         preserved = file_matches_text(output_path, "ORIGINAL_OUTPUT\n");
     (void)remove_owned_file(input_path, "test input");
     (void)remove_owned_file(output_path, "test output");
@@ -1212,8 +728,6 @@ static int run_tests(void) {
         .total_passes = 3,
     };
 
-
-
     static const TestCase cases[] = {
         {"empty input", "", 3, 2, NULL, 0, true, NULL},
         {"input smaller than M", "7\n-5\n0\n", 10, 2, small_expected, 3, true, NULL},
@@ -1228,7 +742,6 @@ static int run_tests(void) {
         {"invalid merge order K=1 rejected", "1 2 3", 2, 1, NULL, 0, false, NULL},
         {"Week 1 hand trace (M=2, K=2)", "42 17 8 33 25 10", 2, 2, week1_trace_expected, 6, true, &week1_trace_stats}
     };
-
 
     size_t i;
     size_t passed = 0;
@@ -1289,7 +802,7 @@ int main(int argc, char **argv) {
             fprintf(stderr, "Error: K must be at least 2 to guarantee progress.\n");
             return 2;
         }
-        if (external_sort(argv[1], argv[2], M, K, &stats) != 0) return 1;
+        if (!kway_sort(argv[1], argv[2], (size_t)M, (size_t)K, NULL, &stats)) return 1;
         printf("Sorting completed successfully.\n");
         printf("Initial runs: %zu\n", stats.initial_runs);
         printf("Merge passes: %zu\n", stats.merge_passes);
