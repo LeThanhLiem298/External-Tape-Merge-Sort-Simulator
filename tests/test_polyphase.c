@@ -193,6 +193,52 @@ if (invalid_k_ok) {
     passed++;
 }
 
+const int large_input[] = {
+    12, 11, 10, 9, 8, 7,
+    6, 5, 4, 3, 2, 1
+};
+
+const int large_expected[] = {
+    1, 2, 3, 4, 5, 6,
+    7, 8, 9, 10, 11, 12
+};
+
+total++;
+
+if (run_case(
+        "Multiple Polyphase rotations",
+        large_input, 12,
+        large_expected, 12,
+        2, 6, 4)) {
+    passed++;
+}
+
+    {
+        const size_t sizes[] = {4096, 16384, 65536, 262144};
+
+        for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+            IOConfig buffer_config = {sizes[i]};
+            IOStats buffer_stats = {0};
+            bool ok = write_input(hand_input, 6);
+
+            if (ok) {
+                ok = polyphase_sort(input_path, output_path, 2, 2,
+                                    &buffer_config, &buffer_stats) == 1;
+            }
+            if (ok)
+                ok = output_matches(hand_expected, 6);
+            if (ok)
+                ok = buffer_stats.initial_runs == 3 &&
+                     buffer_stats.merge_passes == 2;
+
+            total++;
+            if (ok)
+                passed++;
+            printf("[%s] Polyphase buffer %zu bytes\n",
+                   ok ? "PASS" : "FAIL", sizes[i]);
+        }
+    }
+
 remove(input_path);
 remove(output_path);
 
