@@ -1,0 +1,3 @@
+algorithm,N,file_size_bytes,M,K,block_size,initial_runs,merge_passes,polyphase_phases,bytes_read,bytes_written,blocks_read,blocks_written,wall_time_ms,cpu_time_ms,verified
+kway,275415649,1000000001,1000000,2,65536,276,9,0,9762355556,9762355556,149228,149228,363008.706,104390.625,PASS
+polyphase,275415649,1000000001,1000000,2,65536,276,0,12,11750104464,11750104464,179300,179300,428394.528,131140.625,PASS
