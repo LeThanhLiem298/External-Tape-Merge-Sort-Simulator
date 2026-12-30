@@ -39,8 +39,8 @@ static bool create_initial_runs(
         int status = 1;
 
         while (count < M) {
-            status = tape_read_int(
-                input->stream,
+            status = tape_stream_read_int(
+                input,
                 &values[count],
                 stats
             );
@@ -62,7 +62,7 @@ static bool create_initial_runs(
         qsort(values, count, sizeof(int), compare_ints);
 
         if (!polyphase_write_run_header(
-                run_tape->stream,
+                run_tape,
                 (int)count,
                 stats)) {
             ok = false;
@@ -70,7 +70,7 @@ static bool create_initial_runs(
         }
 
         for (size_t i = 0; i < count; i++) {
-            if (!tape_write_int(run_tape->stream, values[i], stats)) {
+            if (!tape_stream_write_int(run_tape, values[i], stats)) {
                 ok = false;
                 break;
             }
@@ -132,7 +132,7 @@ static bool find_tape_run_counts(
 // Copy one length-prefixed run to another stream.
 static bool copy_run(
     PolyphaseTapeReader *reader,
-    FILE *destination,
+    TapeStream *destination,
     IOStats *stats
 ) {
     int value;
@@ -145,7 +145,7 @@ static bool copy_run(
         return false;
 
     while ((status = polyphase_read_value(reader, &value)) == 1) {
-        if (!tape_write_int(destination, value, stats))
+        if (!tape_stream_write_int(destination, value, stats))
             return false;
     }
 
@@ -176,29 +176,29 @@ static bool distribute_runs(
 
     dummy_runs = *runs_a + *runs_b - run_count;
 
-    if (fseek(run_spool->stream, 0, SEEK_SET) != 0)
+    if (!tape_stream_rewind(run_spool))
         return false;
 
-    reader.stream = run_spool->stream;
+    reader.stream = run_spool;
     reader.stats = stats;
     reader.remaining = 0;
 
     for (size_t i = 0; i < *runs_a; i++) {
         if (dummy_runs > 0) {
-            if (!polyphase_write_run_header(tape_a->stream, 0, stats))
+            if (!polyphase_write_run_header(tape_a, 0, stats))
                 return false;
             dummy_runs--;
-        } else if (!copy_run(&reader, tape_a->stream, stats)) {
+        } else if (!copy_run(&reader, tape_a, stats)) {
             return false;
         }
     }
 
     for (size_t i = 0; i < *runs_b; i++) {
         if (dummy_runs > 0) {
-            if (!polyphase_write_run_header(tape_b->stream, 0, stats))
+            if (!polyphase_write_run_header(tape_b, 0, stats))
                 return false;
             dummy_runs--;
-        } else if (!copy_run(&reader, tape_b->stream, stats)) {
+        } else if (!copy_run(&reader, tape_b, stats)) {
             return false;
         }
     }
@@ -206,8 +206,8 @@ static bool distribute_runs(
     if (fflush(tape_a->stream) != 0 || fflush(tape_b->stream) != 0)
         return false;
 
-    if (fseek(tape_a->stream, 0, SEEK_SET) != 0 ||
-        fseek(tape_b->stream, 0, SEEK_SET) != 0)
+    if (!tape_stream_rewind(tape_a) ||
+        !tape_stream_rewind(tape_b))
         return false;
 
     return true;
@@ -217,7 +217,7 @@ static bool distribute_runs(
 static bool merge_one_run(
     PolyphaseTapeReader *reader_a,
     PolyphaseTapeReader *reader_b,
-    FILE *output,
+    TapeStream *output,
     IOStats *stats,
     unsigned long long *merged_values
 ) {
@@ -253,12 +253,12 @@ static bool merge_one_run(
 
         if (status_b != 1 ||
             (status_a == 1 && value_a <= value_b)) {
-            if (!tape_write_int(output, value_a, stats))
+            if (!tape_stream_write_int(output, value_a, stats))
                 return false;
 
             status_a = polyphase_read_value(reader_a, &value_a);
         } else {
-            if (!tape_write_int(output, value_b, stats))
+            if (!tape_stream_write_int(output, value_b, stats))
                 return false;
 
             status_b = polyphase_read_value(reader_b, &value_b);
@@ -306,14 +306,14 @@ static int run_polyphase_phases(
         if (pairs == 0)
             return -1;
 
-        if (fseek(tapes[output_index].stream, 0, SEEK_SET) != 0)
+        if (!tape_stream_rewind(&tapes[output_index]))
             return -1;
 
-        reader_a.stream = tapes[input_a_index].stream;
+        reader_a.stream = &tapes[input_a_index];
         reader_a.stats = stats;
         reader_a.remaining = 0;
 
-        reader_b.stream = tapes[input_b_index].stream;
+        reader_b.stream = &tapes[input_b_index];
         reader_b.stats = stats;
         reader_b.remaining = 0;
 
@@ -321,7 +321,7 @@ static int run_polyphase_phases(
             if (!merge_one_run(
                     &reader_a,
                     &reader_b,
-                    tapes[output_index].stream,
+                    &tapes[output_index],
                     stats,
                     &phase_values))
                 return -1;
@@ -330,7 +330,7 @@ static int run_polyphase_phases(
         if (fflush(tapes[output_index].stream) != 0)
             return -1;
 
-        if (fseek(tapes[output_index].stream, 0, SEEK_SET) != 0)
+        if (!tape_stream_rewind(&tapes[output_index]))
             return -1;
 
         run_counts[input_a_index] -= pairs;
@@ -434,7 +434,7 @@ int polyphase_sort(
         int value;
         int status;
 
-        reader.stream = tapes[final_tape].stream;
+        reader.stream = &tapes[final_tape];
         reader.stats = stats;
         reader.remaining = 0;
 
@@ -442,7 +442,7 @@ int polyphase_sort(
             goto cleanup;
 
         while ((status = polyphase_read_value(&reader, &value)) == 1) {
-            if (!tape_write_int(output.stream, value, stats))
+            if (!tape_stream_write_int(&output, value, stats))
                 goto cleanup;
         }
 

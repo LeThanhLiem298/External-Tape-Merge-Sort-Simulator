@@ -34,7 +34,7 @@ static unsigned long long g_temp_counter = 0;
 
 /*
  * Create a unique temporary file in the same directory as base_path.
- * Uses C11 exclusive creation ("wx") via tape_stream_open so an existing file
+ * Uses C11 exclusive creation ("wbx") via tape_stream_open so an existing file
  * is never truncated, and applies the requested IOConfig buffer size.
  */
 static char *create_temp_file_near(const char *base_path,
@@ -104,7 +104,7 @@ static char *create_temp_file_near(const char *base_path,
         }
 
         errno = 0;
-        if (tape_stream_open(tape_out, path, "wx", config)) {
+        if (tape_stream_open(tape_out, path, "wbx", config)) {
             return path;
         }
         {
@@ -272,7 +272,7 @@ static bool create_initial_runs(const char *input_file, const char *output_file,
         fprintf(stderr, "Error: M is outside the supported range.\n");
         return false;
     }
-    if (!tape_stream_open(&input, input_file, "r", config)) {
+    if (!tape_stream_open(&input, input_file, "rb", config)) {
         fprintf(stderr, "Error: cannot open input file '%s': %s\n",
                 input_file, strerror(errno));
         return false;
@@ -288,7 +288,7 @@ static bool create_initial_runs(const char *input_file, const char *output_file,
         size_t count = 0;
         int status;
         while (count < M) {
-            status = tape_read_int(input.stream, &buffer[count], stats);
+            status = tape_stream_read_int(&input, &buffer[count], stats);
             if (status < 0) goto cleanup;
             if (status == 0) break;
             count++;
@@ -309,7 +309,7 @@ static bool create_initial_runs(const char *input_file, const char *output_file,
                 goto cleanup;
             }
             for (i = 0; i < count; ++i) {
-                if (!tape_write_int(run_tape.stream, buffer[i], stats)) {
+                if (!tape_stream_write_int(&run_tape, buffer[i], stats)) {
                     write_ok = false;
                     break;
                 }
@@ -369,12 +369,12 @@ static bool merge_runs(char *const input_runs[], size_t num_runs,
     for (i = 0; i < num_runs; ++i) {
         int value;
         int status;
-        if (!tape_stream_open(&input_tapes[i], input_runs[i], "r", config)) {
+        if (!tape_stream_open(&input_tapes[i], input_runs[i], "rb", config)) {
             fprintf(stderr, "Error: cannot open temporary run '%s': %s\n",
                     input_runs[i], strerror(errno));
             goto cleanup;
         }
-        status = tape_read_int(input_tapes[i].stream, &value, stats);
+        status = tape_stream_read_int(&input_tapes[i], &value, stats);
         if (status < 0) goto cleanup;
         if (status > 0 && !heap_insert(heap, (HeapNode){value, i})) {
             fprintf(stderr, "Error: merge heap capacity was exceeded.\n");
@@ -393,12 +393,12 @@ static bool merge_runs(char *const input_runs[], size_t num_runs,
         HeapNode smallest = heap->items[0];
         int next_value;
         int status;
-        if (!tape_write_int(output.stream, smallest.value, stats)) {
+        if (!tape_stream_write_int(&output, smallest.value, stats)) {
             fprintf(stderr, "Error: failed while writing merge temporary file '%s'.\n",
                     temp_path);
             goto cleanup;
         }
-        status = tape_read_int(input_tapes[smallest.run_id].stream, &next_value, stats);
+        status = tape_stream_read_int(&input_tapes[smallest.run_id], &next_value, stats);
         if (status < 0) goto cleanup;
         if (status > 0) {
             heap->items[0] = (HeapNode){next_value, smallest.run_id};

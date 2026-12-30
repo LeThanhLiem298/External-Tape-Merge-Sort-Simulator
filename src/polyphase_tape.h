@@ -4,7 +4,7 @@
 #include "tape.h"
 
 typedef struct {
-    FILE *stream;
+    TapeStream *stream;
     IOStats *stats;
     int remaining;
 } PolyphaseTapeReader;
@@ -16,6 +16,6 @@ int polyphase_begin_run(PolyphaseTapeReader *reader);
 int polyphase_read_value(PolyphaseTapeReader *reader, int *value);
 
 /* Writes the number of values that will follow in this run. */
-bool polyphase_write_run_header(FILE *stream, int length, IOStats *stats);
+bool polyphase_write_run_header(TapeStream *stream, int length, IOStats *stats);
 
 #endif
