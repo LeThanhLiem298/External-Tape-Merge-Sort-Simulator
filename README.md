@@ -30,9 +30,11 @@ tools/
 Week1/Weekly_Report.md
 Week2/Weekly_Report.md
 Week3/Weekly_Report.md
+Week4/Weekly_Report.md
 evidence/week-1/
 evidence/week-2/
 evidence/week-3/
+evidence/week-4/
 ```
 
 ## 3. Weekly Reports
@@ -42,6 +44,7 @@ evidence/week-3/
 | [Week 1](Week1/Weekly_Report.md) | Problem analysis, hand trace, and plan |
 | [Week 2](Week2/Weekly_Report.md) | Tape I/O, K-way checks, and run boundaries |
 | [Week 3](Week3/Weekly_Report.md) | Polyphase, benchmark results, and comparison with Knuth |
+| [Week 4](Week4/Weekly_Report.md) | Block I/O, repeated measurements, and final evaluation |
 
 ## 4. Build and Test
 
@@ -119,9 +122,20 @@ Remove-Item Env:POLYPHASE_TRACE
 
 For the 21-run example, create the input with `42..1 | Set-Content .\data\fibonacci-21-runs.txt -Encoding ascii` if it does not already exist.
 
+### Week 4 block I/O test
+
+Build and run the stream block-counting test from the repository root.
+
+```powershell
+gcc -std=c11 -O2 -Wall -Wextra -Wpedantic .\tests\test_tape_block_io.c .\src\tape.c -o .\test_tape_block_io.exe
+if ($LASTEXITCODE -eq 0) { .\test_tape_block_io.exe }
+```
+
+Block counts are logical stream accesses. They do not measure physical disk transfers.
+
 ## 6. Evidence
 
-Week 3 CSV files and logs are in [evidence/week-3](evidence/week-3/). The report distinguishes K-way merge passes from Polyphase phases and explains the limits of the I/O measurements.
+Week 3 CSV files and logs are in [evidence/week-3](evidence/week-3/). Week 4 CSV files, logs, and screenshots are in [evidence/week-4](evidence/week-4/). The report distinguishes K-way merge passes from Polyphase phases and explains the limits of the I/O measurements.
 
 ## 7. Team Members
 
