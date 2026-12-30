@@ -190,7 +190,6 @@ static int benchmark_run_algorithm(const char *algorithm_name,
 
     (void)benchmark_get_file_size(input_file, &result->file_size_bytes);
 
-    /* Measure only the sorting execution time (including internal file I/O). */
     wall_start = monotonic_ms();
     cpu_start = process_cpu_ms();
 
@@ -211,6 +210,8 @@ static int benchmark_run_algorithm(const char *algorithm_name,
     }
     result->bytes_read = stats.bytes_read;
     result->bytes_written = stats.bytes_written;
+    result->blocks_read = stats.blocks_read;
+    result->blocks_written = stats.blocks_written;
     result->wall_time_ms = (wall_start >= 0.0 && wall_end >= 0.0)
                                ? (wall_end - wall_start)
                                : -1.0;
@@ -264,11 +265,12 @@ int benchmark_append_csv(const char *csv_path, const BenchmarkResult *r) {
         fprintf(csv,
                 "algorithm,N,file_size_bytes,M,K,block_size,"
                 "initial_runs,merge_passes,polyphase_phases,"
-                "bytes_read,bytes_written,wall_time_ms,cpu_time_ms,verified\n");
+                "bytes_read,bytes_written,blocks_read,blocks_written,"
+                "wall_time_ms,cpu_time_ms,verified\n");
     }
 
     fprintf(csv,
-            "%s,%zu,%llu,%zu,%zu,%zu,%zu,%zu,%zu,%llu,%llu,%.3f,%.3f,%s\n",
+            "%s,%zu,%llu,%zu,%zu,%zu,%zu,%zu,%zu,%llu,%llu,%llu,%llu,%.3f,%.3f,%s\n",
             r->algorithm ? r->algorithm : "unknown",
             r->N,
             r->file_size_bytes,
@@ -280,6 +282,8 @@ int benchmark_append_csv(const char *csv_path, const BenchmarkResult *r) {
             r->polyphase_phases,
             r->bytes_read,
             r->bytes_written,
+            r->blocks_read,
+            r->blocks_written,
             r->wall_time_ms,
             r->cpu_time_ms,
             r->verified ? "PASS" : "FAIL");

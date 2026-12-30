@@ -27,12 +27,14 @@ static void print_usage(const char *prog) {
 static void print_result(const BenchmarkResult *r) {
     printf("[%s] algo=%-9s N=%zu size=%lluB M=%zu K=%zu block=%zu | "
            "runs=%zu merge_passes=%zu poly_phases=%zu | "
-           "read=%lluB write=%lluB | wall=%.3fms cpu=%.3fms\n",
+           "read=%lluB write=%lluB blk_read=%llu blk_write=%llu | "
+           "wall=%.3fms cpu=%.3fms\n",
            r->verified ? "PASS" : "FAIL",
            r->algorithm, r->N, r->file_size_bytes,
            r->M, r->K, r->block_size,
            r->initial_runs, r->merge_passes, r->polyphase_phases,
            r->bytes_read, r->bytes_written,
+           r->blocks_read, r->blocks_written,
            r->wall_time_ms, r->cpu_time_ms);
 }
 

@@ -16,6 +16,8 @@ typedef struct {
     size_t polyphase_phases;   /* Used by Polyphase merge (0 for K-way) */
     unsigned long long bytes_read;
     unsigned long long bytes_written;
+    unsigned long long blocks_read;
+    unsigned long long blocks_written;
     double wall_time_ms;
     double cpu_time_ms;
     int verified;              /* 1 if output is valid, 0 otherwise */
